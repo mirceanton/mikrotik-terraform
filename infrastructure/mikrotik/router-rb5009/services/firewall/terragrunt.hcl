@@ -24,6 +24,7 @@ locals {
   bambu_printer_ip      = "192.168.42.181"
   smart_tv_ip           = "192.168.42.250"
   nas_bmc_ip            = "10.0.0.10"
+  nas_mgmt_ip           = "10.0.0.245"
   comet_x_ip            = "10.0.0.8"
 }
 
@@ -425,6 +426,18 @@ inputs = {
       out_interface    = local.mikrotik_globals.vlans.Management.name
       dst_address_list = "mikrotik-devices"
       order            = 1413
+    }
+    "allow-PN64-to-nas-api" = {
+      comment       = "self-hosted GitHub runners (truenas-terraform) -> TrueNAS WebSocket API on nas.mgmt"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "443"
+      in_interface  = local.mikrotik_globals.vlans.Services.name
+      src_address   = local.pn64_ip
+      out_interface = local.mikrotik_globals.vlans.Management.name
+      dst_address   = local.nas_mgmt_ip
+      order         = 1414
     }
     "allow-PN64-icmp-to-LAN" = {
       comment            = "blackbox ping probes from the home cluster"
