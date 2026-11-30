@@ -25,5 +25,7 @@ inputs = {
     "anaphone"        = { allowed_address = ["172.16.69.19/32"], comment = "Ana Phone" }
     "sorinvienatv"    = { allowed_address = ["172.16.69.20/32"], comment = "Sorin TV Viena" }
     "sorinvienamobil" = { allowed_address = ["172.16.69.21/32"], comment = "Sorin Mobil Viena" }
+    "soarebook"       = { allowed_address = ["172.16.69.22/32"], comment = "Cristi Soare MacBook" }
+    "soarepad"        = { allowed_address = ["172.16.69.23/32"], comment = "Cristi Soare iPad" }
   }
 }
