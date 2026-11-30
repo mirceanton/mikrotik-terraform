@@ -46,6 +46,7 @@ I was initially planning to also add some more details about my network, like VL
 │   ├── 1password/          # 1Password secret injection
 │   │   ├── Badoink/        # WiFi passphrases for the Badoink vault
 │   │   ├── kubernetes-utils/ # Router login for the utils cluster's external-dns (kubernetes-utils-mikrotik)
+│   │   ├── kubernetes-home-ops-mikrotik/ # Logins the home cluster reads
 │   │   ├── mikrotik-users/ # RouterOS user credentials
 │   │   └── mikrotik-wireguard-keys/ # WireGuard key pairs
 │   ├── cloudflare/         # Cloudflare DNS records
