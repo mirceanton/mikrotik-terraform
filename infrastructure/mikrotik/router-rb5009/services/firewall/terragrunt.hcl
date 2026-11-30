@@ -476,7 +476,7 @@ inputs = {
       order         = 1417
     }
     "allow-PN64-to-utils-registry" = {
-      comment       = "Home cluster node -> registry cache on the utils gateway"
+      comment       = "Home cluster node -> dedicated registry gateway on the utils cluster"
       chain         = "forward"
       action        = "accept"
       protocol      = "tcp"
@@ -484,7 +484,7 @@ inputs = {
       in_interface  = local.mikrotik_globals.vlans.Services.name
       src_address   = local.pn64_ip
       out_interface = local.mikrotik_globals.vlans.Utils.name
-      dst_address   = "10.0.20.15"
+      dst_address   = "10.0.20.19"
       order         = 1418
     }
     "allow-PN64-icmp-to-LAN" = {
