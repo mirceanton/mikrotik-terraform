@@ -439,6 +439,30 @@ inputs = {
       dst_address   = local.nas_mgmt_ip
       order         = 1414
     }
+    "allow-zimaboard-to-mikrotik-api" = {
+      comment          = "GitHub runners on the utils cluster (Terragrunt CD) -> MikroTik REST API"
+      chain            = "forward"
+      action           = "accept"
+      protocol         = "tcp"
+      dst_port         = "443"
+      in_interface     = local.mikrotik_globals.vlans.Utils.name
+      src_address      = local.zimaboard_ip
+      out_interface    = local.mikrotik_globals.vlans.Management.name
+      dst_address_list = "mikrotik-devices"
+      order            = 1415
+    }
+    "allow-zimaboard-to-nas-api" = {
+      comment       = "GitHub runners on the utils cluster (truenas-terraform) -> TrueNAS WebSocket API"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "443"
+      in_interface  = local.mikrotik_globals.vlans.Utils.name
+      src_address   = local.zimaboard_ip
+      out_interface = local.mikrotik_globals.vlans.Management.name
+      dst_address   = local.nas_mgmt_ip
+      order         = 1416
+    }
     "allow-PN64-icmp-to-LAN" = {
       comment            = "blackbox ping probes from the home cluster"
       chain              = "forward"
