@@ -8,6 +8,7 @@ terraform {
 inputs = {
   vault_name = basename(get_terragrunt_dir())
   notes      = "Managed by Terraform in mirceanton/mikrotik-terraform."
+
   #? The item name is what the utils cluster's external-dns ExternalSecret reads.
   #? Filtered with `for` so planning works before the router user exists.
   secrets = {
