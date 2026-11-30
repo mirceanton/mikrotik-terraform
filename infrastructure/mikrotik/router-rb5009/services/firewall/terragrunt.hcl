@@ -59,6 +59,10 @@ inputs = {
       comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
       addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
     }
+    "mikrotik-metrics-targets" = {
+      comment   = "MikroTik switches/APs scraped by the utils cluster"
+      addresses = ["10.0.0.4", "10.0.0.5"]
+    }
     "node-exporter-targets" = {
       comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
       addresses = ["192.168.42.69", "192.168.42.70"]
@@ -270,6 +274,17 @@ inputs = {
       order        = 1121
     }
 
+    "allow-zimaboard-to-router-metrics" = {
+      comment      = "MikroTik exporter on utils -> router API-SSL"
+      chain        = "input"
+      action       = "accept"
+      protocol     = "tcp"
+      dst_port     = "8729"
+      in_interface = local.mikrotik_globals.vlans.Utils.name
+      src_address  = local.zimaboard_ip
+      order        = 1122
+    }
+
     "allow-WG-TRUSTED-input" = {
       chain            = "input"
       action           = "accept"
@@ -462,6 +477,30 @@ inputs = {
       out_interface = local.mikrotik_globals.vlans.Management.name
       dst_address   = local.nas_mgmt_ip
       order         = 1416
+    }
+    "allow-zimaboard-to-nas-metrics" = {
+      comment       = "Prometheus on utils -> TrueNAS exporters"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "8080,9100,9633"
+      in_interface  = local.mikrotik_globals.vlans.Utils.name
+      src_address   = local.zimaboard_ip
+      out_interface = local.mikrotik_globals.vlans.Storage.name
+      dst_address   = local.nas_ip
+      order         = 1419
+    }
+    "allow-zimaboard-to-mikrotik-metrics" = {
+      comment          = "MikroTik exporter on utils -> switches and AP API-SSL"
+      chain            = "forward"
+      action           = "accept"
+      protocol         = "tcp"
+      dst_port         = "8729"
+      in_interface     = local.mikrotik_globals.vlans.Utils.name
+      src_address      = local.zimaboard_ip
+      out_interface    = local.mikrotik_globals.vlans.Management.name
+      dst_address_list = "mikrotik-metrics-targets"
+      order            = 1420
     }
     "allow-PN64-to-utils-connect" = {
       comment       = "external-secrets on the home cluster -> 1Password Connect on the utils cluster"
