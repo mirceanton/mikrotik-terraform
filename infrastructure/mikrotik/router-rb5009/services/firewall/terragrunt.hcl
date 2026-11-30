@@ -463,6 +463,18 @@ inputs = {
       dst_address   = local.nas_mgmt_ip
       order         = 1416
     }
+    "allow-PN64-to-utils-connect" = {
+      comment       = "external-secrets on the home cluster -> 1Password Connect on the utils cluster"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "443"
+      in_interface  = local.mikrotik_globals.vlans.Services.name
+      src_address   = local.pn64_ip
+      out_interface = local.mikrotik_globals.vlans.Utils.name
+      dst_address   = "10.0.20.18"
+      order         = 1417
+    }
     "allow-PN64-icmp-to-LAN" = {
       comment            = "blackbox ping probes from the home cluster"
       chain              = "forward"
