@@ -415,20 +415,8 @@ inputs = {
       dst_address_list = "node-exporter-targets"
       order            = 1411
     }
-    "allow-PN64-to-mikrotik-api" = {
-      comment          = "self-hosted GitHub runners (Terragrunt CD) -> MikroTik REST API"
-      chain            = "forward"
-      action           = "accept"
-      protocol         = "tcp"
-      dst_port         = "443"
-      in_interface     = local.mikrotik_globals.vlans.Services.name
-      src_address      = local.pn64_ip
-      out_interface    = local.mikrotik_globals.vlans.Management.name
-      dst_address_list = "mikrotik-devices"
-      order            = 1413
-    }
     "allow-PN64-to-nas-api" = {
-      comment       = "self-hosted GitHub runners (truenas-terraform) -> TrueNAS WebSocket API on nas.mgmt"
+      comment       = "truenas-mcp and democratic-csi on the home cluster -> TrueNAS API on nas.mgmt"
       chain         = "forward"
       action        = "accept"
       protocol      = "tcp"
