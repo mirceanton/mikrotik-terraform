@@ -407,18 +407,6 @@ inputs = {
       dst_address   = local.nas_ip
       order         = 1409
     }
-    "allow-PN64-to-nas-bmc-ipmi" = {
-      comment       = "ipmi-exporter -> NAS BMC (RMCP+)"
-      chain         = "forward"
-      action        = "accept"
-      protocol      = "udp"
-      dst_port      = "623"
-      in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
-      out_interface = local.mikrotik_globals.vlans.Management.name
-      dst_address   = local.nas_bmc_ip
-      order         = 1410
-    }
     "allow-PN64-to-node-exporters" = {
       comment          = "node-exporter on hosts outside the cluster"
       chain            = "forward"
@@ -489,6 +477,30 @@ inputs = {
       out_interface = local.mikrotik_globals.vlans.Storage.name
       dst_address   = local.nas_ip
       order         = 1419
+    }
+    "allow-zimaboard-to-nas-bmc-ipmi" = {
+      comment       = "admin ipmi-exporter -> NAS BMC (RMCP+)"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "udp"
+      dst_port      = "623"
+      in_interface  = local.mikrotik_globals.vlans.Utils.name
+      src_address   = local.zimaboard_ip
+      out_interface = local.mikrotik_globals.vlans.Management.name
+      dst_address   = local.nas_bmc_ip
+      order         = 1421
+    }
+    "allow-zimaboard-to-livingroom-pi-metrics" = {
+      comment       = "admin Prometheus -> living room Pi node-exporter"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "9100"
+      in_interface  = local.mikrotik_globals.vlans.Utils.name
+      src_address   = local.zimaboard_ip
+      out_interface = local.mikrotik_globals.vlans.Untrusted.name
+      dst_address   = "192.168.42.70"
+      order         = 1422
     }
     "allow-zimaboard-to-mikrotik-metrics" = {
       comment          = "MikroTik exporter on utils -> switches and AP API-SSL"
