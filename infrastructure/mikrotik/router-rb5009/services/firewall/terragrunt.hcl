@@ -394,7 +394,17 @@ inputs = {
       dst_address_list = "home-assistant-devices"
       order            = 1408
     }
-    # --- Monitoring from the home cluster (Prometheus / blackbox / ipmi-exporter) ---
+    #? Block the home node from the NAS BMC, including the broader LAN ICMP rule below.
+    "deny-PN64-to-nas-bmc" = {
+      chain         = "forward"
+      action        = "drop"
+      in_interface  = local.mikrotik_globals.vlans.Services.name
+      src_address   = local.pn64_ip
+      out_interface = local.mikrotik_globals.vlans.Management.name
+      dst_address   = local.nas_bmc_ip
+      order         = 1399
+    }
+    # --- Monitoring from the home cluster (Prometheus / blackbox) ---
     "allow-PN64-to-nas-metrics" = {
       comment       = "node-exporter 9100, cadvisor 8080, smartctl-exporter 9633 on the NAS"
       chain         = "forward"
