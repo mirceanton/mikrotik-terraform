@@ -32,7 +32,7 @@ jobs:
       - name: Configure 1Password Connect
         uses: 1password/load-secrets-action/configure@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
         with:
-          connect-host: ${{ secrets.OP_CONNECT_HOST }}
+          connect-host: http://onepassword.onepassword.svc.cluster.local
           connect-token: ${{ secrets.OP_CONNECT_TOKEN }}
 
       - name: Load Secrets
@@ -47,7 +47,7 @@ jobs:
           timeout_minutes: 5
           max_attempts: 3
         env:
-          OP_CONNECT_HOST: ${{ secrets.OP_CONNECT_HOST }}
+          OP_CONNECT_HOST: http://onepassword.onepassword.svc.cluster.local
           OP_CONNECT_TOKEN: ${{ secrets.OP_CONNECT_TOKEN }}
 
       - name: Terragrunt Apply
@@ -61,7 +61,7 @@ jobs:
             set -o pipefail
             terragrunt run --all --no-color -- apply -auto-approve 2>&1 | tee apply_output.txt
         env:
-          OP_CONNECT_HOST: ${{ secrets.OP_CONNECT_HOST }}
+          OP_CONNECT_HOST: http://onepassword.onepassword.svc.cluster.local
           OP_CONNECT_TOKEN: ${{ secrets.OP_CONNECT_TOKEN }}
 
       - name: Upload Apply Output
