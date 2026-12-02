@@ -26,7 +26,7 @@ jobs:
       - name: Configure 1Password Connect
         uses: 1password/load-secrets-action/configure@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
         with:
-          connect-host: ${{ secrets.OP_CONNECT_HOST }}
+          connect-host: http://onepassword.onepassword.svc.cluster.local
           connect-token: ${{ secrets.OP_CONNECT_TOKEN }}
 
       - name: Load Secrets
@@ -41,14 +41,14 @@ jobs:
           max_attempts: 3
           command: terragrunt run --all -- init -upgrade
         env:
-          OP_CONNECT_HOST: ${{ secrets.OP_CONNECT_HOST }}
+          OP_CONNECT_HOST: http://onepassword.onepassword.svc.cluster.local
           OP_CONNECT_TOKEN: ${{ secrets.OP_CONNECT_TOKEN }}
 
       - name: Terragrunt Plan
         id: plan
         continue-on-error: true
         env:
-          OP_CONNECT_HOST: ${{ secrets.OP_CONNECT_HOST }}
+          OP_CONNECT_HOST: http://onepassword.onepassword.svc.cluster.local
           OP_CONNECT_TOKEN: ${{ secrets.OP_CONNECT_TOKEN }}
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
