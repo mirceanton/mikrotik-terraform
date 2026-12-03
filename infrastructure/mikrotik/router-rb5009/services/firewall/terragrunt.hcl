@@ -538,6 +538,18 @@ inputs = {
       dst_address   = "10.0.20.20"
       order         = 1423
     }
+    "allow-PN64-to-utils-keycloak-api" = {
+      comment       = "Keycloak operator on the home cluster -> dedicated Keycloak admin API gateway on the utils cluster"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "443"
+      in_interface  = local.mikrotik_globals.vlans.Services.name
+      src_address   = local.pn64_ip
+      out_interface = local.mikrotik_globals.vlans.Utils.name
+      dst_address   = "10.0.20.21"
+      order         = 1424
+    }
     "allow-PN64-to-utils-registry" = {
       comment       = "Home cluster node -> dedicated registry gateway on the utils cluster"
       chain         = "forward"
