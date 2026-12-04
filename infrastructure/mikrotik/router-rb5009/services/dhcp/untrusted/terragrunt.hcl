@@ -22,5 +22,6 @@ inputs = {
     "192.168.42.181" = { name = "bambu-printer", mac = "9C:04:B6:2C:E8:F6" }
     "192.168.42.201" = { name = "gaming-pc", mac = "74:56:3C:9E:BF:1A" }
     "192.168.42.250" = { name = "smart-tv", mac = "4C:6B:B8:86:2E:E8" }
+    "192.168.42.251" = { name = "dehumidifier", mac = "38:1F:8D:A0:15:B7" }
   }
 }
