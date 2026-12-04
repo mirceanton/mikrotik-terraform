@@ -26,6 +26,7 @@ locals {
   nas_bmc_ip            = "10.0.0.10"
   nas_mgmt_ip           = "10.0.0.245"
   comet_x_ip            = "10.0.0.8"
+  dehumidifier_ip       = "192.168.42.251"
 }
 
 terraform {
@@ -36,7 +37,7 @@ inputs = {
   address_lists = {
     "no-internet" = {
       comment   = "Hosts that must not have internet access"
-      addresses = [local.comet_x_ip]
+      addresses = [local.comet_x_ip, local.dehumidifier_ip]
     }
     "wireguard-trusted" = {
       comment   = "Personal WireGuard devices with trusted-level access"
