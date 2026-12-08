@@ -23,6 +23,7 @@ locals {
   zigbee_coordinator_ip = "10.0.0.99"
   bambu_printer_ip      = "192.168.42.181"
   smart_tv_ip           = "192.168.42.250"
+  gaming_pc_ip          = "192.168.42.201"
   nas_bmc_ip            = "10.0.0.10"
   nas_mgmt_ip           = "10.0.0.245"
   comet_x_ip            = "10.0.0.8"
@@ -407,6 +408,18 @@ inputs = {
       out_interface = local.mikrotik_globals.vlans.Storage.name
       dst_address   = local.nas_ip
       order         = 1409
+    }
+    "allow-PN64-to-gaming-pc-ssh" = {
+      comment       = "Home Assistant Strata switch -> gaming PC SSH"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "22"
+      in_interface  = local.mikrotik_globals.vlans.Services.name
+      src_address   = local.pn64_ip
+      out_interface = local.mikrotik_globals.vlans.Untrusted.name
+      dst_address   = local.gaming_pc_ip
+      order         = 1410
     }
     "allow-PN64-to-node-exporters" = {
       comment          = "node-exporter on hosts outside the cluster"
