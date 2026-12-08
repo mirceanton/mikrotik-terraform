@@ -421,6 +421,18 @@ inputs = {
       dst_address   = local.gaming_pc_ip
       order         = 1410
     }
+    "allow-PN64-to-gaming-pc-strata" = {
+      comment       = "Home cluster AgentGateway -> gaming PC Strata API"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "8080"
+      in_interface  = local.mikrotik_globals.vlans.Services.name
+      src_address   = local.pn64_ip
+      out_interface = local.mikrotik_globals.vlans.Untrusted.name
+      dst_address   = local.gaming_pc_ip
+      order         = 1424
+    }
     "allow-PN64-to-node-exporters" = {
       comment          = "node-exporter on hosts outside the cluster"
       chain            = "forward"
