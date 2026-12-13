@@ -422,11 +422,11 @@ inputs = {
       order         = 1410
     }
     "allow-PN64-to-gaming-pc-strata" = {
-      comment       = "Home cluster AgentGateway -> gaming PC Strata (8080), TEI (8081-8082), rerank proxy (8083)"
+      comment       = "Home cluster AgentGateway -> gaming PC Strata (8080), TEI (8081-8082), rerank proxy (8083), Speaches (8084)"
       chain         = "forward"
       action        = "accept"
       protocol      = "tcp"
-      dst_port      = "8080-8083"
+      dst_port      = "8080-8084"
       in_interface  = local.mikrotik_globals.vlans.Services.name
       src_address   = local.pn64_ip
       out_interface = local.mikrotik_globals.vlans.Untrusted.name
