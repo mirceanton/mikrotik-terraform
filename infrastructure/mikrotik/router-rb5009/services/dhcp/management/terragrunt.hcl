@@ -1,38 +1,3 @@
 include "root" { path = find_in_parent_folders("root.hcl") }
 include "provider" { path = find_in_parent_folders("provider.hcl") }
-include "dhcp" { path = find_in_parent_folders("dhcp.hcl") }
-
-terraform {
-  source = "git::https://github.com/mirceanton/terraform-modules-routeros.git//modules/dhcp-server?ref=v0.4.0"
-}
-
-inputs = {
-  interface   = "Management"
-  address     = "10.0.0.1/24"
-  network     = "10.0.0.0/24"
-  gateway     = "10.0.0.1"
-  dhcp_pool   = ["10.0.0.195-10.0.0.199"]
-  dns_servers = ["10.0.0.1"]
-  domain      = "mgmt.h.mirceanton.com"
-
-  static_leases = {
-    # Network Infrastructure
-    "10.0.0.4" = { name = "hex", mac = "F4:1E:57:31:05:41" }
-    "10.0.0.5" = { name = "cap-ax", mac = "D4:01:C3:01:26:EB" }
-    "10.0.0.6" = { name = "crs310", mac = "38:32:7A:57:63:EC" }
-
-    # BMCs and KVMs
-    "10.0.0.8"  = { name = "comet-x", mac = "94:83:C4:F4:74:EC" }
-    "10.0.0.10" = { name = "bmc-nas", mac = "3C:EC:EF:39:1B:70" }
-
-    "10.0.0.15" = { name = "home-ops", mac = "74:56:3c:9e:bf:1a" }
-
-    # Proxmox Cluster
-    "10.0.0.22" = { name = "pve02", mac = "74:56:3c:99:5b:ce" }
-    "10.0.0.23" = { name = "pve03", mac = "74:56:3c:b2:e5:a8" }
-
-    # Other Devices
-    "10.0.0.99"  = { name = "sonoff-dongle-max", mac = "94:54:C5:27:FC:DB" }
-    "10.0.0.245" = { name = "nas", mac = "3C:EC:EF:20:BE:42" }
-  }
-}
+include "dhcp" { path = find_in_parent_folders("dhcp.hcl") } # VLAN = this directory's name

@@ -1,4 +1,6 @@
 locals {
+  net = read_terragrunt_config("${get_terragrunt_dir()}/network.hcl").locals # sits next to this file
+
   timezone       = "Europe/Bucharest"
   cloudflare_ntp = "time.cloudflare.com"
 
@@ -29,7 +31,7 @@ locals {
     mcp-readonly = {
       group              = "mcp-readonly"
       comment            = "Read-only user for the MikroTik MCP"
-      address            = "10.0.0.0/24"
+      address            = local.net.vlans.Management.cidr
       inactivity_policy  = "logout"
       inactivity_timeout = "00:05:00"
     }
@@ -59,16 +61,6 @@ locals {
   # =============================================================================================== 
   all_vlans                = keys(local.vlans)
   all_but_management_vlans = [for name, vlan in local.vlans : vlan.name if name != "Management"]
-  vlans = {
-    Trusted   = { name = "Trusted", vlan_id = 1969 }
-    Untrusted = { name = "Untrusted", vlan_id = 1942 }
-
-    DMZ   = { name = "DMZ", vlan_id = 1730 } # Public Cluster
-    Guest = { name = "Guest", vlan_id = 1742 }
-
-    Management = { name = "Management", vlan_id = 1000 }
-    Services   = { name = "Services", vlan_id = 1010 } # HomeOps Cluster
-    Utils      = { name = "Utils", vlan_id = 1020 }    # Utils Cluster
-    Storage    = { name = "Storage", vlan_id = 1255 }  # NAS
-  }
+  # Defined in network.hcl, reduced to what the base module takes.
+  vlans = { for k, v in local.net.vlans : k => { name = v.name, vlan_id = v.vlan_id } }
 }

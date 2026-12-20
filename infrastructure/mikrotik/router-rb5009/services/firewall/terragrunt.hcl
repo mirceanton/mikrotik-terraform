@@ -7,29 +7,22 @@ dependencies {
 
 locals {
   mikrotik_globals = read_terragrunt_config(find_in_parent_folders("globals.hcl")).locals
+  net              = read_terragrunt_config(find_in_parent_folders("network.hcl")).locals
+  hosts            = local.net.hosts # every IP comes from network.hcl, by name
 
-  wireguard_interface = "wg1"
+  wireguard_interface = local.net.wireguard.interface
   pppoe_interface     = "PPPoE-Digi"
 
-  mirkphone_ip     = "172.16.69.11"
-  mirkbook_ip      = "172.16.69.14"
-  kubernetes_gw_ip = "10.0.10.250"
-  mqtt_svc_ip      = "10.0.10.252"
-  minecraft_svc_ip = "10.0.10.253"
-  nas_ip           = "10.255.255.245"
-  dmz_gateway_ip   = "172.16.30.15" # envoy-external on the public cluster (public-ops)
-  router_mgmt_ip   = "10.0.0.1"
-  pn64_ip          = "10.0.10.10"
-  zimaboard_ip     = "10.0.20.10"
-
-  zigbee_coordinator_ip = "10.0.0.99"
-  bambu_printer_ip      = "192.168.42.181"
-  smart_tv_ip           = "192.168.42.250"
-  gaming_pc_ip          = "192.168.42.201"
-  nas_bmc_ip            = "10.0.0.10"
-  nas_mgmt_ip           = "10.0.0.245"
-  comet_x_ip            = "10.0.0.8"
-  dehumidifier_ip       = "192.168.42.251"
+  # One address list per tag used in network.hcl. A tag missing here fails the unit, so every
+  # list gets a description.
+  address_list_comments = {
+    "no-internet"              = "Hosts that must not have internet access"
+    "wireguard-trusted"        = "Personal WireGuard devices with trusted-level access"
+    "exposed-services"         = "Services exposed to other VLANs"
+    "home-assistant-devices"   = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
+    "mikrotik-devices"         = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
+    "mikrotik-metrics-targets" = "MikroTik switches/APs scraped by the utils cluster"
+  }
 }
 
 terraform {
@@ -37,59 +30,18 @@ terraform {
 }
 
 inputs = {
-  address_lists = {
-    "no-internet" = {
-      comment   = "Hosts that must not have internet access"
-      addresses = [local.comet_x_ip, local.dehumidifier_ip]
-    }
-    "wireguard-trusted" = {
-      comment   = "Personal WireGuard devices with trusted-level access"
-      addresses = [local.mirkphone_ip, local.mirkbook_ip]
-    }
-    "exposed-services" = {
-      comment = "Services exposed to other VLANs"
-      addresses = [
-        local.kubernetes_gw_ip,
-        local.mqtt_svc_ip,
-        local.minecraft_svc_ip,
-        local.nas_ip
-      ]
-    }
-    "home-assistant-devices" = {
-      comment   = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
-      addresses = [local.bambu_printer_ip, local.smart_tv_ip]
-    }
-    "mikrotik-devices" = {
-      comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
-      addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
-    }
-    "mikrotik-metrics-targets" = {
-      comment   = "MikroTik switches/APs scraped by the utils cluster"
-      addresses = ["10.0.0.4", "10.0.0.5"]
-    }
-    # Source: https://www.cloudflare.com/ips-v4 (fetched 2026-12-20). Cloudflare changes these
-    # rarely, but a new range missing here means visitors routed through it get dropped.
-    "cloudflare" = {
-      comment = "Cloudflare proxy IPv4 ranges, the only sources allowed to reach the DMZ gateway"
-      addresses = [
-        "173.245.48.0/20",
-        "103.21.244.0/22",
-        "103.22.200.0/22",
-        "103.31.4.0/22",
-        "141.101.64.0/18",
-        "108.162.192.0/18",
-        "190.93.240.0/20",
-        "188.114.96.0/20",
-        "197.234.240.0/22",
-        "198.41.128.0/17",
-        "162.158.0.0/15",
-        "104.16.0.0/13",
-        "104.24.0.0/14",
-        "172.64.0.0/13",
-        "131.0.72.0/22",
-      ]
-    }
-  }
+  address_lists = merge(
+    {
+      for tag, addresses in local.net.tagged :
+      tag => { comment = local.address_list_comments[tag], addresses = addresses }
+    },
+    {
+      "cloudflare" = {
+        comment   = "Cloudflare proxy IPv4 ranges, the only sources allowed to reach the DMZ gateway"
+        addresses = local.net.external.cloudflare_proxy_ipv4
+      }
+    },
+  )
 
   interface_lists = {
     WAN = {
@@ -158,7 +110,7 @@ inputs = {
       dst_port          = "443"
       in_interface_list = "WAN"
       src_address_list  = "cloudflare"
-      to_addresses      = local.dmz_gateway_ip
+      to_addresses      = local.hosts.DMZ["envoy-external"].ip
       order             = 200
     }
   }
@@ -234,7 +186,7 @@ inputs = {
     }
 
     # Router admin services (SSH, REST/www-ssl, Winbox, API, API-SSL) answer only on the
-    # Management address. Everything that manages or scrapes the router targets 10.0.0.1;
+    # Management address. Everything that manages or scrapes the router targets that address;
     # who may reach that address is decided by the rules below (Trusted, WG-trusted,
     # Management, and the PN64/Zimaboard exceptions).
     "drop-admin-services-off-mgmt-ip" = {
@@ -243,7 +195,7 @@ inputs = {
       action      = "drop"
       protocol    = "tcp"
       dst_port    = "22,80,443,8291,8728,8729"
-      dst_address = "!${local.router_mgmt_ip}"
+      dst_address = "!${local.net.router.Management.ip}"
       order       = 204
     }
     "allow-LAN-icmp" = {
@@ -319,7 +271,7 @@ inputs = {
       protocol     = "tcp"
       dst_port     = "443"
       in_interface = local.mikrotik_globals.vlans.Services.name
-      src_address  = local.pn64_ip
+      src_address  = local.hosts.Services.pn64.ip
       order        = 1120
     }
 
@@ -330,7 +282,7 @@ inputs = {
       protocol     = "tcp"
       dst_port     = "443"
       in_interface = local.mikrotik_globals.vlans.Utils.name
-      src_address  = local.zimaboard_ip
+      src_address  = local.hosts.Utils.zimaboard.ip
       order        = 1121
     }
 
@@ -341,7 +293,7 @@ inputs = {
       protocol     = "tcp"
       dst_port     = "8729"
       in_interface = local.mikrotik_globals.vlans.Utils.name
-      src_address  = local.zimaboard_ip
+      src_address  = local.hosts.Utils.zimaboard.ip
       order        = 1122
     }
 
@@ -413,7 +365,7 @@ inputs = {
       in_interface_list = "WAN"
       src_address_list  = "cloudflare"
       out_interface     = local.mikrotik_globals.vlans.DMZ.name
-      dst_address       = local.dmz_gateway_ip
+      dst_address       = local.hosts.DMZ["envoy-external"].ip
       order             = 1440
     }
     "allow-CLIENTS-to-services" = {
@@ -439,7 +391,7 @@ inputs = {
       dst_port          = "2049"
       in_interface_list = "NFS_CLIENTS"
       out_interface     = local.mikrotik_globals.vlans.Storage.name
-      dst_address       = local.nas_ip
+      dst_address       = local.hosts.Storage.nas.ip
       order             = 1404
     }
     "allow-PN64-to-nas-https" = {
@@ -448,9 +400,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "443"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Storage.name
-      dst_address   = local.nas_ip
+      dst_address   = local.hosts.Storage.nas.ip
       order         = 1405
     }
     "allow-PN64-to-zigbee-coordinator" = {
@@ -460,9 +412,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "6638"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Management.name
-      dst_address   = local.zigbee_coordinator_ip
+      dst_address   = local.hosts.Management["sonoff-dongle-max"].ip
       order         = 1406
     }
     "allow-PN64-to-zigbee-coordinator-icmp" = {
@@ -471,9 +423,9 @@ inputs = {
       action        = "accept"
       protocol      = "icmp"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Management.name
-      dst_address   = local.zigbee_coordinator_ip
+      dst_address   = local.hosts.Management["sonoff-dongle-max"].ip
       order         = 1407
     }
     "allow-PN64-to-home-assistant-devices" = {
@@ -482,7 +434,7 @@ inputs = {
       action           = "accept"
       protocol         = "tcp"
       in_interface     = local.mikrotik_globals.vlans.Services.name
-      src_address      = local.pn64_ip
+      src_address      = local.hosts.Services.pn64.ip
       out_interface    = local.mikrotik_globals.vlans.Untrusted.name
       dst_address_list = "home-assistant-devices"
       order            = 1408
@@ -494,9 +446,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "22"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Untrusted.name
-      dst_address   = local.gaming_pc_ip
+      dst_address   = local.hosts.Untrusted["gaming-pc"].ip
       order         = 1410
     }
     "allow-PN64-to-gaming-pc-strata" = {
@@ -506,9 +458,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "8080-8084"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Untrusted.name
-      dst_address   = local.gaming_pc_ip
+      dst_address   = local.hosts.Untrusted["gaming-pc"].ip
       order         = 1424
     }
     "allow-PN64-to-nas-api" = {
@@ -518,9 +470,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "443"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Management.name
-      dst_address   = local.nas_mgmt_ip
+      dst_address   = local.hosts.Management.nas.ip
       order         = 1414
     }
     "allow-zimaboard-to-mikrotik-api" = {
@@ -530,7 +482,7 @@ inputs = {
       protocol         = "tcp"
       dst_port         = "443"
       in_interface     = local.mikrotik_globals.vlans.Utils.name
-      src_address      = local.zimaboard_ip
+      src_address      = local.hosts.Utils.zimaboard.ip
       out_interface    = local.mikrotik_globals.vlans.Management.name
       dst_address_list = "mikrotik-devices"
       order            = 1415
@@ -542,9 +494,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "443"
       in_interface  = local.mikrotik_globals.vlans.Utils.name
-      src_address   = local.zimaboard_ip
+      src_address   = local.hosts.Utils.zimaboard.ip
       out_interface = local.mikrotik_globals.vlans.Management.name
-      dst_address   = local.nas_mgmt_ip
+      dst_address   = local.hosts.Management.nas.ip
       order         = 1416
     }
     "allow-zimaboard-to-nas-metrics" = {
@@ -554,9 +506,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "8080,9100,9633"
       in_interface  = local.mikrotik_globals.vlans.Utils.name
-      src_address   = local.zimaboard_ip
+      src_address   = local.hosts.Utils.zimaboard.ip
       out_interface = local.mikrotik_globals.vlans.Storage.name
-      dst_address   = local.nas_ip
+      dst_address   = local.hosts.Storage.nas.ip
       order         = 1419
     }
     "allow-zimaboard-to-nas-bmc-ipmi" = {
@@ -566,9 +518,9 @@ inputs = {
       protocol      = "udp"
       dst_port      = "623"
       in_interface  = local.mikrotik_globals.vlans.Utils.name
-      src_address   = local.zimaboard_ip
+      src_address   = local.hosts.Utils.zimaboard.ip
       out_interface = local.mikrotik_globals.vlans.Management.name
-      dst_address   = local.nas_bmc_ip
+      dst_address   = local.hosts.Management["bmc-nas"].ip
       order         = 1421
     }
     "allow-zimaboard-to-livingroom-pi-metrics" = {
@@ -578,9 +530,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "9100"
       in_interface  = local.mikrotik_globals.vlans.Utils.name
-      src_address   = local.zimaboard_ip
+      src_address   = local.hosts.Utils.zimaboard.ip
       out_interface = local.mikrotik_globals.vlans.Untrusted.name
-      dst_address   = "192.168.42.70"
+      dst_address   = local.hosts.Untrusted["livingroom-pi"].ip
       order         = 1422
     }
     "allow-zimaboard-to-mikrotik-metrics" = {
@@ -590,7 +542,7 @@ inputs = {
       protocol         = "tcp"
       dst_port         = "8729"
       in_interface     = local.mikrotik_globals.vlans.Utils.name
-      src_address      = local.zimaboard_ip
+      src_address      = local.hosts.Utils.zimaboard.ip
       out_interface    = local.mikrotik_globals.vlans.Management.name
       dst_address_list = "mikrotik-metrics-targets"
       order            = 1420
@@ -602,9 +554,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "443"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Utils.name
-      dst_address   = "10.0.20.18"
+      dst_address   = local.hosts.Utils["onepassword-connect"].ip
       order         = 1417
     }
     "allow-PN64-to-utils-keycloak" = {
@@ -614,9 +566,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "443"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Utils.name
-      dst_address   = "10.0.20.20"
+      dst_address   = local.hosts.Utils["keycloak-gateway"].ip
       order         = 1423
     }
     "allow-PN64-to-utils-registry" = {
@@ -626,9 +578,9 @@ inputs = {
       protocol      = "tcp"
       dst_port      = "443"
       in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
+      src_address   = local.hosts.Services.pn64.ip
       out_interface = local.mikrotik_globals.vlans.Utils.name
-      dst_address   = "10.0.20.19"
+      dst_address   = local.hosts.Utils["registry-gateway"].ip
       order         = 1418
     }
     "allow-PN64-icmp-to-LAN" = {
@@ -637,7 +589,7 @@ inputs = {
       action             = "accept"
       protocol           = "icmp"
       in_interface       = local.mikrotik_globals.vlans.Services.name
-      src_address        = local.pn64_ip
+      src_address        = local.hosts.Services.pn64.ip
       out_interface_list = "LAN"
       order              = 1412
     }
@@ -645,7 +597,7 @@ inputs = {
       chain              = "forward"
       action             = "accept"
       in_interface       = local.mikrotik_globals.vlans.Storage.name
-      src_address        = local.nas_ip
+      src_address        = local.hosts.Storage.nas.ip
       out_interface_list = "WAN"
       order              = 1403
     }

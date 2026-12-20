@@ -6,6 +6,7 @@ include "provider" {
 
 locals {
   mikrotik_globals = read_terragrunt_config(find_in_parent_folders("globals.hcl")).locals
+  net              = read_terragrunt_config(find_in_parent_folders("network.hcl")).locals
 }
 
 terraform {
@@ -62,21 +63,21 @@ inputs = {
   vlans                    = local.mikrotik_globals.vlans
 
   users = merge(local.mikrotik_globals.default_users, {
-    # Only from the WireGuard peers in the firewall's `wireguard-trusted` list (mirkphone, mirkbook)
+    # Only from the WireGuard peers tagged `wireguard-trusted` in network.hcl
     mircea = merge(local.mikrotik_globals.default_users.mircea, {
-      address = "172.16.69.11/32,172.16.69.14/32"
+      address = join(",", [for ip in local.net.tagged["wireguard-trusted"] : "${ip}/32"])
     })
     external-dns = {
       group              = "external-dns"
       comment            = "External DNS user"
-      address            = "10.0.10.10/32"
+      address            = "${local.net.hosts.Services.pn64.ip}/32"
       inactivity_policy  = "logout"
       inactivity_timeout = "00:02:00"
     }
     external-dns-utils = {
       group              = "external-dns"
       comment            = "External DNS user for the utils cluster"
-      address            = "10.0.20.10/32"
+      address            = "${local.net.hosts.Utils.zimaboard.ip}/32"
       inactivity_policy  = "logout"
       inactivity_timeout = "00:02:00"
     }
