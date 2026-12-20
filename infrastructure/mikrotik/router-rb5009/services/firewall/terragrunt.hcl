@@ -17,6 +17,8 @@ locals {
   mqtt_svc_ip      = "10.0.10.252"
   minecraft_svc_ip = "10.0.10.253"
   nas_ip           = "10.255.255.245"
+  dmz_gateway_ip   = "172.16.30.15" # envoy-external on the public cluster (public-ops)
+  router_mgmt_ip   = "10.0.0.1"
   pn64_ip          = "10.0.10.10"
   zimaboard_ip     = "10.0.20.10"
 
@@ -65,9 +67,27 @@ inputs = {
       comment   = "MikroTik switches/APs scraped by the utils cluster"
       addresses = ["10.0.0.4", "10.0.0.5"]
     }
-    "node-exporter-targets" = {
-      comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
-      addresses = ["192.168.42.69", "192.168.42.70"]
+    # Source: https://www.cloudflare.com/ips-v4 (fetched 2026-12-20). Cloudflare changes these
+    # rarely, but a new range missing here means visitors routed through it get dropped.
+    "cloudflare" = {
+      comment = "Cloudflare proxy IPv4 ranges, the only sources allowed to reach the DMZ gateway"
+      addresses = [
+        "173.245.48.0/20",
+        "103.21.244.0/22",
+        "103.22.200.0/22",
+        "103.31.4.0/22",
+        "141.101.64.0/18",
+        "108.162.192.0/18",
+        "190.93.240.0/20",
+        "188.114.96.0/20",
+        "197.234.240.0/22",
+        "198.41.128.0/17",
+        "162.158.0.0/15",
+        "104.16.0.0/13",
+        "104.24.0.0/14",
+        "172.64.0.0/13",
+        "131.0.72.0/22",
+      ]
     }
   }
 
@@ -92,7 +112,16 @@ inputs = {
         local.mikrotik_globals.vlans.Management.name,
         local.mikrotik_globals.vlans.Services.name,
         local.mikrotik_globals.vlans.Utils.name,
-        local.mikrotik_globals.vlans.DMZ.name
+        # DMZ is deliberately absent: it gets a narrower set of ports (allow-DMZ-to-internet-*)
+      ]
+    }
+    # Internet-facing and guest zones. They get DHCP + ICMP from the router and the internet,
+    # nothing else: no router DNS (their DHCP hands out public resolvers), no internal VLANs.
+    ISOLATED = {
+      comment = "Zones that must never reach the router or internal networks"
+      interfaces = [
+        local.mikrotik_globals.vlans.DMZ.name,
+        local.mikrotik_globals.vlans.Guest.name
       ]
     }
     NFS_CLIENTS = {
@@ -118,6 +147,20 @@ inputs = {
       out_interface_list = "WAN"
       order              = 100
     }
+    # HTTPS only: set Cloudflare to "Always Use HTTPS" + SSL "Full (strict)" so it never
+    # talks to the origin on port 80. Anything not coming from Cloudflare is not forwarded
+    # and falls through to the input chain, where it is dropped.
+    "dstnat-cloudflare-to-dmz-gateway" = {
+      comment           = "Cloudflare-proxied HTTPS -> envoy-external on the public cluster"
+      chain             = "dstnat"
+      action            = "dst-nat"
+      protocol          = "tcp"
+      dst_port          = "443"
+      in_interface_list = "WAN"
+      src_address_list  = "cloudflare"
+      to_addresses      = local.dmz_gateway_ip
+      order             = 200
+    }
   }
 
   filter_rules = {
@@ -137,35 +180,14 @@ inputs = {
       connection_state = "established,related,untracked"
       order            = 110
     }
-    "asymmetric-routing-fix-trusted-to-mgmt" = {
-      chain            = "forward"
-      action           = "accept"
-      connection_state = "invalid"
-      in_interface     = local.mikrotik_globals.vlans.Trusted.name
-      out_interface    = local.mikrotik_globals.vlans.Management.name
-      order            = 120
-    }
-    "asymmetric-routing-fix-trusted-to-svc" = {
-      chain            = "forward"
-      action           = "accept"
-      connection_state = "invalid"
-      in_interface     = local.mikrotik_globals.vlans.Trusted.name
-      out_interface    = local.mikrotik_globals.vlans.Services.name
-      order            = 121
-    }
-    "asymmetric-routing-fix-mgmt-to-svc" = {
-      chain            = "forward"
-      action           = "accept"
-      connection_state = "invalid"
-      in_interface     = local.mikrotik_globals.vlans.Management.name
-      out_interface    = local.mikrotik_globals.vlans.Services.name
-      order            = 122
-    }
+    # NAS web UI/SSH live on its Management IP but it routes via Storage; drop once the NAS
+    # UI moves onto the bond (see TrueNAS plan).
     "asymmetric-routing-fix-wg-to-mgmt" = {
       chain            = "forward"
       action           = "accept"
       connection_state = "invalid"
       in_interface     = local.wireguard_interface
+      src_address_list = "wireguard-trusted"
       out_interface    = local.mikrotik_globals.vlans.Management.name
       order            = 123
     }
@@ -180,10 +202,49 @@ inputs = {
     # GLOBAL RULES - Input Chain
     # =========================================================================
     "accept-capsman-loopback" = {
+      chain        = "input"
+      action       = "accept"
+      in_interface = "lo"
+      dst_address  = "127.0.0.1"
+      order        = 200
+    }
+
+    # ISOLATED zones get DHCP + ICMP from the router and nothing else. Must stay above the
+    # allow-LAN-* rules, since LAN also contains these VLANs.
+    "allow-ISOLATED-dhcp" = {
+      chain             = "input"
+      action            = "accept"
+      protocol          = "udp"
+      dst_port          = "67"
+      in_interface_list = "ISOLATED"
+      order             = 201
+    }
+    "allow-ISOLATED-icmp" = {
+      chain             = "input"
+      action            = "accept"
+      protocol          = "icmp"
+      in_interface_list = "ISOLATED"
+      order             = 202
+    }
+    "drop-ISOLATED-input" = {
+      chain             = "input"
+      action            = "drop"
+      in_interface_list = "ISOLATED"
+      order             = 203
+    }
+
+    # Router admin services (SSH, REST/www-ssl, Winbox, API, API-SSL) answer only on the
+    # Management address. Everything that manages or scrapes the router targets 10.0.0.1;
+    # who may reach that address is decided by the rules below (Trusted, WG-trusted,
+    # Management, and the PN64/Zimaboard exceptions).
+    "drop-admin-services-off-mgmt-ip" = {
+      comment     = "Router admin services only on the Management IP"
       chain       = "input"
-      action      = "accept"
-      dst_address = "127.0.0.1"
-      order       = 200
+      action      = "drop"
+      protocol    = "tcp"
+      dst_port    = "22,80,443,8291,8728,8729"
+      dst_address = "!${local.router_mgmt_ip}"
+      order       = 204
     }
     "allow-LAN-icmp" = {
       chain             = "input"
@@ -199,14 +260,6 @@ inputs = {
       dst_port          = "67"
       in_interface_list = "LAN"
       order             = 211
-    }
-    "allow-LAN-dhcp-68" = {
-      chain             = "input"
-      action            = "accept"
-      protocol          = "udp"
-      dst_port          = "68"
-      in_interface_list = "LAN"
-      order             = 212
     }
     "allow-LAN-dns-tcp" = {
       chain             = "input"
@@ -241,18 +294,23 @@ inputs = {
     # =========================================================================
     # ZONE-BASED RULES
     # =========================================================================
+    # Explicit guard so that no allow rule added below can ever open a path from the DMZ
+    # (public cluster) or Guest into an internal VLAN. Replies to connections initiated
+    # from inside are already accepted by the established/related rule above.
+    "drop-ISOLATED-to-internal" = {
+      comment            = "DMZ/Guest may only reach the internet"
+      chain              = "forward"
+      action             = "drop"
+      in_interface_list  = "ISOLATED"
+      out_interface_list = "!WAN"
+      order              = 1050
+    }
+
     "allow-MANAGEMENT-input" = {
       chain        = "input"
       action       = "accept"
       in_interface = local.mikrotik_globals.vlans.Management.name
       order        = 1100
-    }
-    "allow-MANAGEMENT-to-LAN" = {
-      chain              = "forward"
-      action             = "accept"
-      in_interface       = local.mikrotik_globals.vlans.Management.name
-      out_interface_list = "LAN"
-      order              = 1110
     }
     "allow-PN64-to-router-api" = {
       comment      = "external-dns (mikrotik webhook) on the home cluster"
@@ -301,13 +359,6 @@ inputs = {
       src_address_list = "wireguard-trusted"
       order            = 1300
     }
-    "allow-Trusted-through-WG" = {
-      chain         = "forward"
-      action        = "accept"
-      in_interface  = local.mikrotik_globals.vlans.Trusted.name
-      out_interface = "wg1"
-      order         = 1310
-    }
 
     # Has to stay above allow-INTERNET_ONLY-to-internet, which covers the Management VLAN
     "drop-no-internet-to-internet" = {
@@ -324,6 +375,46 @@ inputs = {
       in_interface_list  = "INTERNET_ONLY"
       out_interface_list = "WAN"
       order              = 1400
+    }
+    # The public cluster only needs web, DNS and NTP outbound (Flux over HTTPS, OCI/image
+    # pulls, ACME DNS-01 + external-dns via the Cloudflare API, Talos NTP).
+    "allow-DMZ-to-internet-tcp" = {
+      chain              = "forward"
+      action             = "accept"
+      protocol           = "tcp"
+      dst_port           = "53,80,443"
+      in_interface       = local.mikrotik_globals.vlans.DMZ.name
+      out_interface_list = "WAN"
+      order              = 1430
+    }
+    "allow-DMZ-to-internet-udp" = {
+      chain              = "forward"
+      action             = "accept"
+      protocol           = "udp"
+      dst_port           = "53,123"
+      in_interface       = local.mikrotik_globals.vlans.DMZ.name
+      out_interface_list = "WAN"
+      order              = 1431
+    }
+    "allow-DMZ-to-internet-icmp" = {
+      chain              = "forward"
+      action             = "accept"
+      protocol           = "icmp"
+      in_interface       = local.mikrotik_globals.vlans.DMZ.name
+      out_interface_list = "WAN"
+      order              = 1432
+    }
+    "allow-cloudflare-to-dmz-gateway" = {
+      comment           = "Port-forwarded HTTPS from Cloudflare -> envoy-external (see dstnat rule)"
+      chain             = "forward"
+      action            = "accept"
+      protocol          = "tcp"
+      dst_port          = "443"
+      in_interface_list = "WAN"
+      src_address_list  = "cloudflare"
+      out_interface     = local.mikrotik_globals.vlans.DMZ.name
+      dst_address       = local.dmz_gateway_ip
+      order             = 1440
     }
     "allow-CLIENTS-to-services" = {
       chain             = "forward"
@@ -396,19 +487,6 @@ inputs = {
       dst_address_list = "home-assistant-devices"
       order            = 1408
     }
-    # --- Monitoring from the home cluster (Prometheus / blackbox / ipmi-exporter) ---
-    "allow-PN64-to-nas-metrics" = {
-      comment       = "node-exporter 9100, cadvisor 8080, smartctl-exporter 9633 on the NAS"
-      chain         = "forward"
-      action        = "accept"
-      protocol      = "tcp"
-      dst_port      = "8080,9100,9633"
-      in_interface  = local.mikrotik_globals.vlans.Services.name
-      src_address   = local.pn64_ip
-      out_interface = local.mikrotik_globals.vlans.Storage.name
-      dst_address   = local.nas_ip
-      order         = 1409
-    }
     "allow-PN64-to-gaming-pc-ssh" = {
       comment       = "Home Assistant Strata switch -> gaming PC SSH"
       chain         = "forward"
@@ -432,29 +510,6 @@ inputs = {
       out_interface = local.mikrotik_globals.vlans.Untrusted.name
       dst_address   = local.gaming_pc_ip
       order         = 1424
-    }
-    "allow-PN64-to-node-exporters" = {
-      comment          = "node-exporter on hosts outside the cluster"
-      chain            = "forward"
-      action           = "accept"
-      protocol         = "tcp"
-      dst_port         = "9100"
-      in_interface     = local.mikrotik_globals.vlans.Services.name
-      src_address      = local.pn64_ip
-      dst_address_list = "node-exporter-targets"
-      order            = 1411
-    }
-    "allow-PN64-to-mikrotik-api" = {
-      comment          = "self-hosted GitHub runners (Terragrunt CD) -> MikroTik REST API"
-      chain            = "forward"
-      action           = "accept"
-      protocol         = "tcp"
-      dst_port         = "443"
-      in_interface     = local.mikrotik_globals.vlans.Services.name
-      src_address      = local.pn64_ip
-      out_interface    = local.mikrotik_globals.vlans.Management.name
-      dst_address_list = "mikrotik-devices"
-      order            = 1413
     }
     "allow-PN64-to-nas-api" = {
       comment       = "self-hosted GitHub runners (truenas-terraform) -> TrueNAS WebSocket API on nas.mgmt"
