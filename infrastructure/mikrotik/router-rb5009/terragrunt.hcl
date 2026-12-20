@@ -70,14 +70,14 @@ inputs = {
     external-dns = {
       group              = "external-dns"
       comment            = "External DNS user"
-      address            = "${local.net.hosts.Services.pn64.ip}/32"
+      address            = join(",", [for ip in local.net.tagged["home-cluster"] : "${ip}/32"])
       inactivity_policy  = "logout"
       inactivity_timeout = "00:02:00"
     }
     external-dns-utils = {
       group              = "external-dns"
       comment            = "External DNS user for the utils cluster"
-      address            = "${local.net.hosts.Utils.zimaboard.ip}/32"
+      address            = join(",", [for ip in local.net.tagged["utils-cluster"] : "${ip}/32"])
       inactivity_policy  = "logout"
       inactivity_timeout = "00:02:00"
     }

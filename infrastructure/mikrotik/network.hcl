@@ -87,7 +87,7 @@ locals {
     }
 
     Services = {
-      pn64     = { ip = "10.0.10.10", mac = "08:BF:B8:69:9D:C8" }
+      pn64     = { ip = "10.0.10.10", mac = "08:BF:B8:69:9D:C8", tags = ["home-cluster"] }
       home-ops = { ip = "10.0.10.15", mac = "F4:52:14:87:14:90" }
 
       # LoadBalancer IPs on the home cluster
@@ -97,7 +97,7 @@ locals {
     }
 
     Utils = {
-      zimaboard = { ip = "10.0.20.10", mac = "00:E0:4C:69:DB:DF" }
+      zimaboard = { ip = "10.0.20.10", mac = "00:E0:4C:69:DB:DF", tags = ["utils-cluster"] }
       # zimaboard22 = { ip = "10.0.20.11", mac = "00:E0:4C:69:DB:E0" }
 
       # LoadBalancer IPs on the utils cluster
