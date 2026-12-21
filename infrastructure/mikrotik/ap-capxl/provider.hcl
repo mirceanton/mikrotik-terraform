@@ -1,5 +1,6 @@
 locals {
-  mikrotik_hostname = "10.0.0.5"
+  net               = read_terragrunt_config(find_in_parent_folders("network.hcl")).locals
+  mikrotik_hostname = local.net.hosts.Management["cap-ax"].ip
 }
 
 generate "provider" {
