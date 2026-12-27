@@ -1,5 +1,5 @@
 include "root" { path = find_in_parent_folders("root.hcl") }
-dependency "capsman" { config_path = find_in_parent_folders("mikrotik/router-rb5009/services/capsman") }
+dependency "router-rb5009" { config_path = find_in_parent_folders("mikrotik/router-rb5009") }
 
 terraform {
   source = "git::https://github.com/mirceanton/terraform-modules-1password.git//modules/1password-item?ref=v0.1.1"
@@ -11,15 +11,15 @@ inputs = {
   secrets = {
     "WiFi - Badoink 5Ghz" = {
       category = "password"
-      password = dependency.capsman.outputs.wifi_passphrases["home-5ghz"]
+      password = dependency.router-rb5009.outputs.wifi_passphrases["home-5ghz"]
     }
     "WiFi - Badoink 2Ghz" = {
       category = "password"
-      password = dependency.capsman.outputs.wifi_passphrases["home-2ghz"]
+      password = dependency.router-rb5009.outputs.wifi_passphrases["home-2ghz"]
     }
     "WiFi - Guest" = {
       category = "password"
-      password = dependency.capsman.outputs.wifi_passphrases["guest"]
+      password = dependency.router-rb5009.outputs.wifi_passphrases["guest"]
     }
   }
 }
