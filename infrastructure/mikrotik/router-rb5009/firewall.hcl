@@ -17,6 +17,7 @@ locals {
   nas_ip           = "10.255.255.245"
   pn64_ip          = "10.0.10.10"
   zimaboard_ip     = "10.0.20.10"
+  garage_svc_ip    = "10.0.20.22"
 
   zigbee_coordinator_ip = "10.0.0.99"
   bambu_printer_ip      = "192.168.42.181"
@@ -582,6 +583,30 @@ inputs = {
         out_interface = local.vlan.Utils
         dst_address   = "10.0.20.21"
         order         = 1425
+      }
+      "allow-zimaboard-to-nas-iscsi" = {
+        comment       = "Garage volumes of the utils cluster, over iSCSI"
+        chain         = "forward"
+        action        = "accept"
+        protocol      = "tcp"
+        dst_port      = "3260"
+        in_interface  = local.vlan.Utils
+        src_address   = local.zimaboard_ip
+        out_interface = local.vlan.Storage
+        dst_address   = local.nas_ip
+        order         = 1426
+      }
+      "allow-PN64-to-utils-garage" = {
+        comment       = "Home cluster backups -> dedicated Garage gateway on the utils cluster"
+        chain         = "forward"
+        action        = "accept"
+        protocol      = "tcp"
+        dst_port      = "443"
+        in_interface  = local.vlan.Services
+        src_address   = local.pn64_ip
+        out_interface = local.vlan.Utils
+        dst_address   = local.garage_svc_ip
+        order         = 1427
       }
       "allow-PN64-icmp-to-LAN" = {
         comment            = "blackbox ping probes from the home cluster"
