@@ -16,7 +16,7 @@ locals {
   globals = read_terragrunt_config(find_in_parent_folders("globals.hcl")).locals
 }
 
-# The double slash makes Terragrunt copy all of modules/, as `router` uses the modules next to it
+# The double slash makes Terragrunt copy all of modules/, as `router` uses `base`
 terraform {
   source = "${dirname(find_in_parent_folders("root.hcl"))}/modules//router"
 }

@@ -8,12 +8,12 @@
 locals {
   # Zero-padded, so that sorting the keys as strings gives the evaluation order
   filter_rules_by_order = {
-    for name, rule in var.filter_rules : format("%04d-%s", rule.order, name) => name
+    for name, rule in var.firewall.filter_rules : format("%04d-%s", rule.order, name) => name
   }
 }
 
 resource "routeros_ip_firewall_filter" "this" {
-  for_each = var.filter_rules
+  for_each = var.firewall.filter_rules
 
   comment = coalesce(each.value.comment, "Managed by Terraform - ${each.key}")
   chain   = each.value.chain
@@ -36,7 +36,14 @@ resource "routeros_ip_firewall_filter" "this" {
   log                = each.value.log
   log_prefix         = each.value.log_prefix
 
-  depends_on = [routeros_interface_list.this, routeros_ip_firewall_addr_list.this]
+  # Rules refer to lists and interfaces by name, so those have to exist first
+  depends_on = [
+    module.base,
+    routeros_interface_pppoe_client.wan,
+    routeros_interface_wireguard.server,
+    routeros_interface_list.this,
+    routeros_ip_firewall_addr_list.this,
+  ]
 
   lifecycle {
     create_before_destroy = true
@@ -45,7 +52,7 @@ resource "routeros_ip_firewall_filter" "this" {
 
 # Reorder filter rules on the router to match the sorted sequence.
 resource "routeros_move_items" "filter_rules" {
-  count = length(var.filter_rules) > 0 ? 1 : 0
+  count = length(var.firewall.filter_rules) > 0 ? 1 : 0
 
   resource_path = "/ip/firewall/filter"
   sequence      = [for k in sort(keys(local.filter_rules_by_order)) : routeros_ip_firewall_filter.this[local.filter_rules_by_order[k]].id]

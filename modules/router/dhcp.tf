@@ -2,7 +2,7 @@
 # One DHCP server per VLAN, including the router's own address on it
 # =================================================================================================
 module "dhcp" {
-  source   = "../dhcp-server"
+  source   = "./modules/dhcp-server"
   for_each = var.dhcp_servers
 
   # Read from the base module, so that a VLAN is created before its DHCP server and destroyed after it

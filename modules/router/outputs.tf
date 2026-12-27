@@ -7,7 +7,7 @@ output "user_passwords" {
 
 output "wifi_passphrases" {
   description = "Map of WiFi network keys to their passphrases."
-  value       = module.capsman.wifi_passphrases
+  value       = local.wifi_passphrases
   sensitive   = true
 }
 

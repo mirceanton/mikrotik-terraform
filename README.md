@@ -61,8 +61,7 @@ I was initially planning to also add some more details about my network, like VL
 │       └── ap-capxl/       # Access point: base module + port map
 ├── modules/                # RouterOS modules
 │   ├── base/               # What every device gets: system, users, bridge, VLANs, ports
-│   ├── router/             # base + DHCP, DNS, firewall, WAN, WiFi and WireGuard
-│   └── ...                 # What router is built from (capsman, dhcp-server, dns-server, firewall)
+│   └── router/             # base + DHCP, DNS, firewall, WAN, WiFi and WireGuard
 ├── root.hcl               # Root Terragrunt configuration (remote state)
 └── README.md              # This file, lol
 ```

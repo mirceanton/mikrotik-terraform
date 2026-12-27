@@ -49,9 +49,9 @@ move() { # <source state> <old address> <new address>
   (cd "$WORK" && tofu state mv "${args[@]}" "$2" "$3" >/dev/null)
 }
 
-move_into() { # <source state> <module address>
+move_all() { # <source state> [module address, with a trailing dot]
   local r
-  for r in $(resources "$1"); do move "$1" "$r" "$2.$r"; done
+  for r in $(resources "$1"); do move "$1" "$r" "${2:-}$r"; done
 }
 
 # --- Download --------------------------------------------------------------------------------------
@@ -73,26 +73,25 @@ done
 
 # --- Merge -----------------------------------------------------------------------------------------
 echo "Moving the base config into module.base"
-move_into "$OUT" module.base
+move_all "$OUT" module.base.
 
 for s in "${SERVICES[@]}"; do
   echo "Merging $s"
   src="$WORK/remaining/$(local_name "$s")"
   case "$s" in
-    capsman) move_into "$src" module.capsman ;;
-    dns-server) move_into "$src" module.dns ;;
-    dhcp/dmz) move_into "$src" 'module.dhcp["DMZ"]' ;;
+    capsman | dns-server) move_all "$src" ;;
+    dhcp/dmz) move_all "$src" 'module.dhcp["DMZ"].' ;;
     dhcp/*)
       vlan="${s#dhcp/}"
       vlan="$(printf '%s' "${vlan:0:1}" | tr '[:lower:]' '[:upper:]')${vlan:1}"
-      move_into "$src" "module.dhcp[\"$vlan\"]"
+      move_all "$src" "module.dhcp[\"$vlan\"]."
       ;;
     firewall)
       # Rules used to be keyed "<order>-<name>", now just "<name>"
       addresses "$src" | grep -E '^routeros_ip_firewall_(filter|nat)\.' | while IFS= read -r old; do
-        move "$src" "$old" "module.firewall.$(sed -E 's/\["[0-9]+-/["/' <<<"$old")" </dev/null
+        move "$src" "$old" "$(sed -E 's/\["[0-9]+-/["/' <<<"$old")" </dev/null
       done
-      move_into "$src" module.firewall
+      move_all "$src"
       ;;
     pppoe-client)
       move "$src" routeros_interface_pppoe_client.this routeros_interface_pppoe_client.wan

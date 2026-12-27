@@ -8,12 +8,12 @@
 locals {
   # Zero-padded, so that sorting the keys as strings gives the evaluation order
   nat_rules_by_order = {
-    for name, rule in var.nat_rules : format("%04d-%s", rule.order, name) => name
+    for name, rule in var.firewall.nat_rules : format("%04d-%s", rule.order, name) => name
   }
 }
 
 resource "routeros_ip_firewall_nat" "this" {
-  for_each = var.nat_rules
+  for_each = var.firewall.nat_rules
 
   comment = coalesce(each.value.comment, "Managed by Terraform - ${each.key}")
   chain   = each.value.chain
@@ -36,7 +36,14 @@ resource "routeros_ip_firewall_nat" "this" {
   log                = each.value.log
   log_prefix         = each.value.log_prefix
 
-  depends_on = [routeros_interface_list.this, routeros_ip_firewall_addr_list.this]
+  # Rules refer to lists and interfaces by name, so those have to exist first
+  depends_on = [
+    module.base,
+    routeros_interface_pppoe_client.wan,
+    routeros_interface_wireguard.server,
+    routeros_interface_list.this,
+    routeros_ip_firewall_addr_list.this,
+  ]
 
   lifecycle {
     create_before_destroy = true
@@ -45,7 +52,7 @@ resource "routeros_ip_firewall_nat" "this" {
 
 # Reorder NAT rules on the router to match the sorted sequence.
 resource "routeros_move_items" "nat_rules" {
-  count = length(var.nat_rules) > 0 ? 1 : 0
+  count = length(var.firewall.nat_rules) > 0 ? 1 : 0
 
   resource_path = "/ip/firewall/nat"
   sequence      = [for k in sort(keys(local.nat_rules_by_order)) : routeros_ip_firewall_nat.this[local.nat_rules_by_order[k]].id]
