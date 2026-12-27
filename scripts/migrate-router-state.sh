@@ -135,7 +135,7 @@ echo "Merged $((after)) resources into $OUT"
 # --- Upload ----------------------------------------------------------------------------------------
 if [[ "$MODE" == "--push" ]]; then
   (cd "$REPO/infrastructure/$ROUTER" && terragrunt run -- state push "$OUT")
-  echo "Pushed. Now run 'terragrunt plan' in infrastructure/$ROUTER: only the syslog src_address, and the name and comment of the external-dns-home user should change."
+  echo "Pushed. Now run 'terragrunt plan' in infrastructure/$ROUTER: only the syslog src_address, the name and comment of the external-dns-home user, and the removed nas.svc DNS record should change."
   echo "To undo: raise 'serial' in $WORK/original/base.tfstate above the pushed one, and push that."
 else
   echo "Nothing was uploaded. Run again with --push to do that."
