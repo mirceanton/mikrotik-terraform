@@ -23,10 +23,10 @@ from jinja2 import Environment, FileSystemLoader
 LINE_RE = re.compile(r"^\S+ (?:STDOUT|STDERR) \[(?P<unit>[^\]]+)\] (?:tofu: )?(?P<content>.*)$")
 
 PLAN_SUMMARY_RE = re.compile(
-    r"Plan: (?P<add>\d+) to add, (?P<change>\d+) to change, (?P<destroy>\d+) to destroy"
+    r"Plan: (?:(?P<imports>\d+) to import, )?(?P<add>\d+) to add, (?P<change>\d+) to change, (?P<destroy>\d+) to destroy"
 )
 APPLY_SUMMARY_RE = re.compile(
-    r"Apply complete! Resources: (?P<add>\d+) added, (?P<change>\d+) changed, (?P<destroy>\d+) destroyed\."
+    r"Apply complete! Resources: (?:(?P<imports>\d+) imported, )?(?P<add>\d+) added, (?P<change>\d+) changed, (?P<destroy>\d+) destroyed\."
 )
 
 
@@ -55,6 +55,7 @@ class UnitStats:
     add: int | str = "-"
     change: int | str = "-"
     destroy: int | str = "-"
+    imports: int = 0
     max_lines: int | None = None
 
     @property
@@ -65,18 +66,22 @@ class UnitStats:
     def status(self) -> str:
         if self.add == "-":
             return "❓"
-        if self.add == 0 and self.change == 0 and self.destroy == 0:
+        if self.add == 0 and self.change == 0 and self.destroy == 0 and self.imports == 0:
             return "✅"
         return "🚀" if self.mode == "apply" else "⚠️"
+
+    @property
+    def import_note(self) -> str:
+        return f" / **{self.imports}** import" if self.imports else ""
 
     @property
     def status_line(self) -> str:
         if self.status == "✅":
             return "**Status:** ✅ No changes"
         if self.status == "🚀":
-            return f"**Status:** 🚀 Applied — **+{self.add}** add / **~{self.change}** change / **-{self.destroy}** destroy"
+            return f"**Status:** 🚀 Applied — **+{self.add}** add / **~{self.change}** change / **-{self.destroy}** destroy{self.import_note}"
         if self.status == "⚠️":
-            return f"**Status:** ⚠️ Changes — **+{self.add}** add / **~{self.change}** change / **-{self.destroy}** destroy"
+            return f"**Status:** ⚠️ Changes — **+{self.add}** add / **~{self.change}** change / **-{self.destroy}** destroy{self.import_note}"
         return "**Status:** ❓ Unknown (check raw output)"
 
     @property
@@ -104,10 +109,12 @@ def parse(input_file: Path, mode: str) -> list[UnitStats]:
                 stat.add = int(summary.group("add"))
                 stat.change = int(summary.group("change"))
                 stat.destroy = int(summary.group("destroy"))
+                stat.imports = int(summary.group("imports") or 0)
             elif summary := APPLY_SUMMARY_RE.search(content):
                 stat.add = int(summary.group("add"))
                 stat.change = int(summary.group("change"))
                 stat.destroy = int(summary.group("destroy"))
+                stat.imports = int(summary.group("imports") or 0)
             elif "No changes." in content:
                 stat.add = 0
                 stat.change = 0
