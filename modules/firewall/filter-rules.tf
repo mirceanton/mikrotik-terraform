@@ -1,31 +1,21 @@
 # --- Filter Rules --------------------------------------------------------------
 # Manages RouterOS IP firewall filter rules with deterministic ordering.
 #
-# Rule ordering mechanism:
-#   1. Each rule has a numeric `order` field (lower = higher priority).
-#   2. A sort key is generated as "NNNN-name" (zero-padded order + rule key)
-#      so that lexicographic sorting produces the desired evaluation order.
-#   3. After all rules are created, a `routeros_move_items` resource reorders
-#      them on the router to match the sorted sequence.
+# Rules are identified by their map key. Their position comes from the numeric `order` field (lower =
+# evaluated first, ties broken by name): after all rules exist, a `routeros_move_items` resource
+# reorders them on the router. Changing a rule's `order` therefore moves it instead of recreating it.
 
 locals {
-  filter_rules_ordered = [
-    for k, v in var.filter_rules : merge(v, {
-      key      = k
-      sort_key = format("%04d-%s", v.order, k)
-    })
-  ]
-
-  filter_rules_map = {
-    for rule in local.filter_rules_ordered :
-    rule.sort_key => rule
+  # Zero-padded, so that sorting the keys as strings gives the evaluation order
+  filter_rules_by_order = {
+    for name, rule in var.filter_rules : format("%04d-%s", rule.order, name) => name
   }
 }
 
 resource "routeros_ip_firewall_filter" "this" {
-  for_each = local.filter_rules_map
+  for_each = var.filter_rules
 
-  comment = coalesce(each.value.comment, "Managed by Terraform - ${each.value.key}")
+  comment = coalesce(each.value.comment, "Managed by Terraform - ${each.key}")
   chain   = each.value.chain
   action  = each.value.action
 
@@ -58,7 +48,7 @@ resource "routeros_move_items" "filter_rules" {
   count = length(var.filter_rules) > 0 ? 1 : 0
 
   resource_path = "/ip/firewall/filter"
-  sequence      = [for idx in sort(keys(local.filter_rules_map)) : routeros_ip_firewall_filter.this[idx].id]
+  sequence      = [for k in sort(keys(local.filter_rules_by_order)) : routeros_ip_firewall_filter.this[local.filter_rules_by_order[k]].id]
 
   depends_on = [routeros_ip_firewall_filter.this]
 }

@@ -88,7 +88,7 @@ module "firewall" {
 
 ## How Rule Ordering Works
 
-Each rule requires a numeric `order` field. The module generates a zero-padded sort key (`NNNN-name`) from the order and the rule map key. After all rules are created, a `routeros_move_items` resource reorders them on the router so they are evaluated in the correct sequence. Lower order numbers are evaluated first.
+Each rule requires a numeric `order` field. Lower numbers are evaluated first. After all rules are created, a `routeros_move_items` resource reorders them on the router. Rules are identified by their map key, so changing an `order` moves the rule instead of recreating it.
 
 Use gaps between order values (e.g., 100, 200, 300) to leave room for inserting rules later without renumbering everything.
 
@@ -134,9 +134,9 @@ Use gaps between order values (e.g., 100, 200, 300) to leave room for inserting 
 | <a name="output_address_list_ids"></a> [address\_list\_ids](#output\_address\_list\_ids) | Map of address list entry keys (list/address) to their RouterOS resource IDs. |
 | <a name="output_address_list_names"></a> [address\_list\_names](#output\_address\_list\_names) | Distinct address list names created by this module. |
 | <a name="output_filter_rule_count"></a> [filter\_rule\_count](#output\_filter\_rule\_count) | Total number of filter rules managed by this module. |
-| <a name="output_filter_rule_ids"></a> [filter\_rule\_ids](#output\_filter\_rule\_ids) | Map of filter rule sort keys to their RouterOS resource IDs. |
+| <a name="output_filter_rule_ids"></a> [filter\_rule\_ids](#output\_filter\_rule\_ids) | Map of filter rule names to their RouterOS resource IDs. |
 | <a name="output_interface_list_ids"></a> [interface\_list\_ids](#output\_interface\_list\_ids) | Map of interface list names to their RouterOS resource IDs. |
 | <a name="output_interface_list_names"></a> [interface\_list\_names](#output\_interface\_list\_names) | List of interface list names created by this module. |
 | <a name="output_nat_rule_count"></a> [nat\_rule\_count](#output\_nat\_rule\_count) | Total number of NAT rules managed by this module. |
-| <a name="output_nat_rule_ids"></a> [nat\_rule\_ids](#output\_nat\_rule\_ids) | Map of NAT rule sort keys to their RouterOS resource IDs. |
+| <a name="output_nat_rule_ids"></a> [nat\_rule\_ids](#output\_nat\_rule\_ids) | Map of NAT rule names to their RouterOS resource IDs. |
 <!-- END_TF_DOCS -->

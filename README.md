@@ -54,13 +54,17 @@ I was initially planning to also add some more details about my network, like VL
 │   │   └── secondary/      # Secondary zone
 │   └── mikrotik/           # MikroTik device configurations
 │       ├── globals.hcl     # Shared global variables (VLANs, DNS, users, etc.)
-│       ├── router-rb5009/  # RB5009 router base configuration
-│       │   └── services/   # Router services (DHCP, DNS, firewall, WireGuard, etc.)
-│       └── switch-hex/     # Hex switch configuration
-├── modules/                # Reusable RouterOS modules (base, firewall, DHCP, etc.)
+│       ├── device.hcl      # Provider and base module inputs shared by every device
+│       ├── router-rb5009/  # The whole router as one OpenTofu root (base, DHCP, firewall, VPN, etc.)
+│       ├── switch-crs310/  # Rack switch: base module + port map
+│       ├── switch-hex/     # Living room switch: base module + port map
+│       └── ap-capxl/       # Access point: base module + port map
+├── modules/                # RouterOS modules (base, dhcp-server, dns-server, firewall, capsman)
 ├── root.hcl               # Root Terragrunt configuration (remote state)
 └── README.md              # This file, lol
 ```
+
+Each device is one unit with one state. To remove something from a device, delete it from the config and apply: OpenTofu destroys whatever is no longer there. Deleting a whole unit is different, as nothing runs against its state anymore, so run `terragrunt destroy` in it first.
 
 > The RouterOS modules live in [`modules`](modules).
 > The other OpenTofu modules are in dedicated repositories:

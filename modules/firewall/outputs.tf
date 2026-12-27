@@ -30,7 +30,7 @@ output "nat_rule_count" {
 }
 
 output "nat_rule_ids" {
-  description = "Map of NAT rule sort keys to their RouterOS resource IDs."
+  description = "Map of NAT rule names to their RouterOS resource IDs."
   value       = { for k, v in routeros_ip_firewall_nat.this : k => v.id }
 }
 
@@ -42,6 +42,6 @@ output "filter_rule_count" {
 }
 
 output "filter_rule_ids" {
-  description = "Map of filter rule sort keys to their RouterOS resource IDs."
+  description = "Map of filter rule names to their RouterOS resource IDs."
   value       = { for k, v in routeros_ip_firewall_filter.this : k => v.id }
 }

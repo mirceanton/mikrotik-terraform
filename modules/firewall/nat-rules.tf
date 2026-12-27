@@ -1,31 +1,21 @@
 # --- NAT Rules ----------------------------------------------------------------
 # Manages RouterOS IP firewall NAT rules with deterministic ordering.
 #
-# Rule ordering mechanism:
-#   1. Each rule has a numeric `order` field (lower = higher priority).
-#   2. A sort key is generated as "NNNN-name" (zero-padded order + rule key)
-#      so that lexicographic sorting produces the desired evaluation order.
-#   3. After all rules are created, a `routeros_move_items` resource reorders
-#      them on the router to match the sorted sequence.
+# Rules are identified by their map key. Their position comes from the numeric `order` field (lower =
+# evaluated first, ties broken by name): after all rules exist, a `routeros_move_items` resource
+# reorders them on the router. Changing a rule's `order` therefore moves it instead of recreating it.
 
 locals {
-  nat_rules_ordered = [
-    for k, v in var.nat_rules : merge(v, {
-      key      = k
-      sort_key = format("%04d-%s", v.order, k)
-    })
-  ]
-
-  nat_rules_map = {
-    for rule in local.nat_rules_ordered :
-    rule.sort_key => rule
+  # Zero-padded, so that sorting the keys as strings gives the evaluation order
+  nat_rules_by_order = {
+    for name, rule in var.nat_rules : format("%04d-%s", rule.order, name) => name
   }
 }
 
 resource "routeros_ip_firewall_nat" "this" {
-  for_each = local.nat_rules_map
+  for_each = var.nat_rules
 
-  comment = coalesce(each.value.comment, "Managed by Terraform - ${each.value.key}")
+  comment = coalesce(each.value.comment, "Managed by Terraform - ${each.key}")
   chain   = each.value.chain
   action  = each.value.action
 
@@ -58,7 +48,7 @@ resource "routeros_move_items" "nat_rules" {
   count = length(var.nat_rules) > 0 ? 1 : 0
 
   resource_path = "/ip/firewall/nat"
-  sequence      = [for idx in sort(keys(local.nat_rules_map)) : routeros_ip_firewall_nat.this[idx].id]
+  sequence      = [for k in sort(keys(local.nat_rules_by_order)) : routeros_ip_firewall_nat.this[local.nat_rules_by_order[k]].id]
 
   depends_on = [routeros_ip_firewall_nat.this]
 }
