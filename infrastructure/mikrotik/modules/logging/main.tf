@@ -27,6 +27,11 @@ variable "src_address" {
   description = "Address on this device the messages are sent from."
 }
 
+variable "prefix" {
+  type        = string
+  description = "Prefix for every message, normally the device name. RouterOS sends no app name, so without one the receiver takes the first word of the message instead."
+}
+
 variable "topics" {
   type        = set(string)
   default     = ["critical", "error", "info", "warning"]
@@ -48,5 +53,6 @@ resource "routeros_system_logging" "syslog" {
   for_each = var.topics
 
   action = routeros_system_logging_action.syslog.name
+  prefix = var.prefix
   topics = [each.value]
 }
