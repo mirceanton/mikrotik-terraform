@@ -94,10 +94,9 @@ variable "wifi" {
       band             = string
       vlan_id          = number
       client_isolation = optional(bool, false)
-      passphrase       = optional(string)
     }))
   })
-  description = "WiFi settings. `channel_settings` is keyed by band. Each network without a `passphrase` gets a generated one; of the networks on one band, the first by name is the main SSID."
+  description = "WiFi settings. `channel_settings` is keyed by band. Of the networks on one band, the first by name is the main SSID."
 
   validation {
     condition     = contains(["none", "suggest-same-version", "require-same-version"], var.wifi.upgrade_policy)
@@ -123,6 +122,17 @@ variable "wifi" {
   validation {
     condition     = alltrue([for v in values(var.wifi.networks) : v.vlan_id >= 1 && v.vlan_id <= 4094])
     error_message = "vlan_id must be between 1 and 4094."
+  }
+}
+
+variable "wifi_passphrases" {
+  type        = map(string)
+  sensitive   = true
+  description = "Map of network keys from `wifi.networks` to their passphrases."
+
+  validation {
+    condition     = alltrue([for k in keys(var.wifi.networks) : try(length(var.wifi_passphrases[k]) >= 8 && length(var.wifi_passphrases[k]) <= 63, false)])
+    error_message = "Every network needs a passphrase of 8 to 63 characters."
   }
 }
 

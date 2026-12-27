@@ -60,7 +60,7 @@ jobs:
           max_attempts: 3
           command: |
             set -o pipefail
-            terragrunt run --all --no-color -- apply -auto-approve 2>&1 | tee apply_output.txt
+            terragrunt run --all --no-color -- apply -auto-approve 2>&1 | sed -uE -e 's/ *\[id=[^]]*\]//' -e 's/( id +=) .*/\1 (hidden)/' | tee apply_output.txt
         env:
           OP_CONNECT_HOST: http://onepassword.onepassword.svc.cluster.local
           OP_CONNECT_TOKEN: ${{ secrets.OP_CONNECT_TOKEN }}

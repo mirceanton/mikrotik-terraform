@@ -42,4 +42,10 @@ inputs = {
       }
     }
   }
+
+  wifi_passphrases = {
+    home-5ghz = get_env("WIFI_PASSPHRASE_HOME_5GHZ")
+    home-2ghz = get_env("WIFI_PASSPHRASE_HOME_2GHZ")
+    guest     = get_env("WIFI_PASSPHRASE_GUEST")
+  }
 }

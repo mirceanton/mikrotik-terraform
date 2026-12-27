@@ -61,19 +61,6 @@ locals {
   provisioning_master = {
     for band, networks in local.networks_by_band : band => sort(keys(networks))[0]
   }
-
-  # Networks that need a generated passphrase (none provided by the caller)
-  networks_needing_passphrase = {
-    for k, v in var.wifi.networks : k => v if v.passphrase == null
-  }
-
-  # Resolve final passphrase for each network: use the provided value or
-  # fall back to the randomly generated one.
-  wifi_passphrases = {
-    for k, v in var.wifi.networks : k => (
-      v.passphrase != null ? v.passphrase : random_pet.wifi_passphrase[k].id
-    )
-  }
 }
 
 # =================================================================================================
@@ -100,19 +87,12 @@ resource "routeros_wifi_channel" "this" {
 #
 # Creates a security profile for each WiFi network.
 # =================================================================================================
-resource "random_pet" "wifi_passphrase" {
-  for_each = local.networks_needing_passphrase
-
-  length    = 4
-  separator = "-"
-}
-
 resource "routeros_wifi_security" "this" {
   for_each = var.wifi.networks
 
   name                 = "${each.key}-wifi-security"
   authentication_types = ["wpa2-psk", "wpa3-psk"]
-  passphrase           = local.wifi_passphrases[each.key]
+  passphrase           = var.wifi_passphrases[each.key]
 }
 
 # =================================================================================================

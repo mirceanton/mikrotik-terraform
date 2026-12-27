@@ -5,12 +5,6 @@ output "user_passwords" {
   sensitive   = true
 }
 
-output "wifi_passphrases" {
-  description = "Map of WiFi network keys to their passphrases."
-  value       = local.wifi_passphrases
-  sensitive   = true
-}
-
 output "wireguard_server" {
   description = "WireGuard server key pair."
   sensitive   = true
