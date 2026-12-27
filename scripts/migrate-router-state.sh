@@ -75,6 +75,11 @@ done
 echo "Moving the base config into module.base"
 move_all "$OUT" module.base.
 
+# This user is renamed in the same change. Renaming it here too keeps its password.
+for r in random_password.passwords routeros_system_user.users; do
+  move "$OUT" "module.base.${r}[\"external-dns\"]" "module.base.${r}[\"external-dns-home\"]"
+done
+
 for s in "${SERVICES[@]}"; do
   echo "Merging $s"
   src="$WORK/remaining/$(local_name "$s")"
@@ -130,7 +135,7 @@ echo "Merged $((after)) resources into $OUT"
 # --- Upload ----------------------------------------------------------------------------------------
 if [[ "$MODE" == "--push" ]]; then
   (cd "$REPO/infrastructure/$ROUTER" && terragrunt run -- state push "$OUT")
-  echo "Pushed. Now run 'terragrunt plan' in infrastructure/$ROUTER: only the syslog src_address should change."
+  echo "Pushed. Now run 'terragrunt plan' in infrastructure/$ROUTER: only the syslog src_address, and the name and comment of the external-dns-home user should change."
   echo "To undo: raise 'serial' in $WORK/original/base.tfstate above the pushed one, and push that."
 else
   echo "Nothing was uploaded. Run again with --push to do that."

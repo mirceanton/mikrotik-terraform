@@ -33,9 +33,9 @@ inputs = {
     })
 
     users = merge(include.device.locals.base.users, {
-      external-dns = {
+      external-dns-home = {
         group              = "external-dns"
-        comment            = "External DNS user"
+        comment            = "External DNS user for the home cluster"
         inactivity_policy  = "logout"
         inactivity_timeout = "00:02:00"
       }
