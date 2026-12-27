@@ -53,7 +53,7 @@ jobs:
           max_attempts: 3
           command: |
             set -o pipefail
-            terragrunt run --all --no-color -- plan --detailed-exitcode 2>&1 | tee plan_output.txt || true
+            terragrunt run --all --no-color -- plan --detailed-exitcode 2>&1 | sed -uE -e 's/ *\[id=[^]]*\]//' -e 's/( id +=) .*/\1 (hidden)/' | tee plan_output.txt || true
             TG_EXIT="${PIPESTATUS[0]}"
 
             if [ "$TG_EXIT" -eq 0 ]; then

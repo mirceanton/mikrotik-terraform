@@ -44,7 +44,6 @@ I was initially planning to also add some more details about my network, like VL
 ├── docs/img                # Network Diagram(s)
 ├── infrastructure/         # Terragrunt configurations
 │   ├── 1password/          # 1Password secret injection
-│   │   ├── Badoink/        # WiFi passphrases for the Badoink vault
 │   │   ├── kubernetes-utils/ # Router login for the utils cluster's external-dns (kubernetes-utils-mikrotik)
 │   │   ├── kubernetes-home-ops-mikrotik/ # Logins the home cluster reads
 │   │   ├── mikrotik-users/ # RouterOS user credentials
@@ -99,6 +98,11 @@ export MIKROTIK_PASSWORD="your_password"
 # ISP credentials (for PPPoE)
 export PPPOE_USERNAME="your_pppoe_username"
 export PPPOE_PASSWORD="your_pppoe_password"
+
+# WiFi passphrases
+export WIFI_PASSPHRASE_HOME_5GHZ="your_passphrase"
+export WIFI_PASSPHRASE_HOME_2GHZ="your_passphrase"
+export WIFI_PASSPHRASE_GUEST="your_passphrase"
 
 # For injecting secrets into 1Password vaults
 export OP_SERVICE_ACCOUNT_TOKEN="onepassword token here"
