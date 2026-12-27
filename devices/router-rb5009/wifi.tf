@@ -2,7 +2,7 @@
 # WiFi networks, pushed to the access point through CAPsMAN
 # =================================================================================================
 module "capsman" {
-  source = "../../../modules/capsman"
+  source = "../../modules/capsman"
 
   country            = "Romania"
   capsman_interfaces = ["all"]

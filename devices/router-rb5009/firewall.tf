@@ -1,5 +1,5 @@
 # =================================================================================================
-# Firewall: address lists, interface lists and NAT. The filter rules are in firewall-rules.tf.
+# Firewall: address lists, interface lists and NAT. The filter rules are in firewall_rules.tf.
 # =================================================================================================
 locals {
   mirkphone_ip     = "172.16.69.11"
@@ -22,7 +22,7 @@ locals {
 }
 
 module "firewall" {
-  source = "../../../modules/firewall"
+  source = "../../modules/firewall"
 
   filter_rules = local.filter_rules
 

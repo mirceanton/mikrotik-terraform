@@ -12,6 +12,7 @@ on:
     paths:
       - root.hcl
       - infrastructure/**
+      - devices/**
       - modules/**
 
 jobs:

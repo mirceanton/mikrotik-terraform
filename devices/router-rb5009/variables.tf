@@ -1,6 +1,6 @@
 variable "base" {
   type        = any
-  description = "Inputs for the base module that are the same on every device (see ../device.hcl)."
+  description = "Inputs for the base module that are the same on every device (see infrastructure/mikrotik/device.hcl)."
 }
 
 variable "pppoe_username" {

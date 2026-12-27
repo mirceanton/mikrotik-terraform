@@ -1,5 +1,5 @@
 # =================================================================================================
-# WireGuard VPN server, its peers, and the routes that go through it.
+# WireGuard peers, and the routes to the networks behind them.
 # Peer keys are generated here and only exist in the state; the 1password unit copies them out.
 # =================================================================================================
 locals {
@@ -19,23 +19,6 @@ locals {
     "soarebook"       = { allowed_address = ["172.16.69.22/32"], comment = "Cristi Soare MacBook" }
     "soarepad"        = { allowed_address = ["172.16.69.23/32"], comment = "Cristi Soare iPad" }
   }
-}
-
-resource "routeros_interface_wireguard" "server" {
-  name        = "wg1"
-  comment     = "WireGuard VPN server"
-  listen_port = 13231
-  mtu         = 1420
-  disabled    = false
-
-  depends_on = [module.base]
-}
-
-resource "routeros_ip_address" "wireguard" {
-  address   = "172.16.69.1/24"
-  interface = routeros_interface_wireguard.server.name
-  comment   = "WireGuard VPN server"
-  disabled  = false
 }
 
 resource "routeros_wireguard_keys" "peers" {

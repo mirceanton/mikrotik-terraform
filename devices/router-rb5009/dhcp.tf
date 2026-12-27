@@ -127,7 +127,7 @@ locals {
 }
 
 module "dhcp" {
-  source   = "../../../modules/dhcp-server"
+  source   = "../../modules/dhcp-server"
   for_each = local.dhcp_servers
 
   interface     = local.vlan[each.key]

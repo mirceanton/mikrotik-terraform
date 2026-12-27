@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# One-off: merges the old per-service router states into the single router-rb5009 state, and renames
-# the resources to their new addresses. Never contacts the router. Delete this once it has been used.
+# One-off: moves every device's base config into `module.base`, and merges the old per-service router
+# states into the single router-rb5009 state. Never contacts the devices. Delete this once used.
 #
-#   scripts/migrate-router-state.sh <workdir>          download the states and merge them locally
-#   scripts/migrate-router-state.sh <workdir> --push   ...then upload the merged state
+#   scripts/migrate-states.sh <workdir>          download the states and convert them locally
+#   scripts/migrate-states.sh <workdir> --push   ...then upload the converted states
 #
 # Needs the B2 credentials (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY), and MIKROTIK_* / PPPOE_* for
 # --push. <workdir> must be outside the repo: it holds the original states, in plain text, as the
@@ -13,9 +13,10 @@ set -euo pipefail
 
 BUCKET="tfstate-mikrotik-terraform"
 ENDPOINT="https://s3.eu-central-003.backblazeb2.com"
-ROUTER="mikrotik/router-rb5009"
+ROUTER="router-rb5009"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
+DEVICES=("$ROUTER" switch-crs310 switch-hex ap-capxl)
 SERVICES=(
   capsman cloud dns-server firewall pppoe-client routing wireguard/server wireguard/peers
   dhcp/dmz dhcp/guest dhcp/management dhcp/services dhcp/storage dhcp/trusted dhcp/untrusted dhcp/utils
@@ -25,10 +26,10 @@ WORK="${1:?usage: $0 <workdir> [--push]}"
 MODE="${2:-}"
 [[ -z "$MODE" || "$MODE" == "--push" ]] || { echo "Unknown option: $MODE" >&2; exit 1; }
 umask 077
-mkdir -p "$WORK/original" "$WORK/remaining"
+mkdir -p "$WORK/original" "$WORK/remaining" "$WORK/merged"
 WORK="$(cd "$WORK" && pwd)"
 case "$WORK/" in "$REPO"/*) echo "The workdir must be outside the repo" >&2; exit 1 ;; esac
-OUT="$WORK/merged.tfstate"
+OUT="$WORK/merged/$ROUTER.tfstate" # where move() puts things
 
 local_name() { echo "${1//\//_}.tfstate"; }
 
@@ -55,25 +56,29 @@ move_into() { # <source state> <module address>
 }
 
 # --- Download --------------------------------------------------------------------------------------
-fetch "$ROUTER" "$WORK/original/base.tfstate"
-for s in "${SERVICES[@]}"; do fetch "$ROUTER/services/$s" "$WORK/original/$(local_name "$s")"; done
+for d in "${DEVICES[@]}"; do fetch "mikrotik/$d" "$WORK/original/$d.tfstate"; done
+for s in "${SERVICES[@]}"; do fetch "mikrotik/$ROUTER/services/$s" "$WORK/original/$(local_name "$s")"; done
 
-rm -f "$WORK"/remaining/*.tfstate
+rm -f "$WORK"/remaining/*.tfstate "$WORK"/merged/*.tfstate
 cp "$WORK"/original/*.tfstate "$WORK/remaining/"
-mv "$WORK/remaining/base.tfstate" "$OUT"
-if [[ "$(addresses "$OUT")" == *module.* ]]; then
-  echo "The router state already contains modules, so it was migrated before. Stopping." >&2
-  exit 1
-fi
-
-before="$(addresses "$OUT" | wc -l)"
-for s in "${SERVICES[@]}"; do
-  before=$((before + $(addresses "$WORK/remaining/$(local_name "$s")" | wc -l)))
+for d in "${DEVICES[@]}"; do
+  mv "$WORK/remaining/$d.tfstate" "$WORK/merged/$d.tfstate"
+  if [[ "$(addresses "$WORK/merged/$d.tfstate")" == *module.* ]]; then
+    echo "The $d state already contains modules, so it was migrated before. Stopping." >&2
+    exit 1
+  fi
 done
 
-# --- Merge -----------------------------------------------------------------------------------------
-echo "Moving the base config into module.base"
-move_into "$OUT" module.base
+total() { for f in "$@"; do addresses "$f"; done | wc -l | tr -d ' '; }
+before="$(total "$WORK"/original/*.tfstate)"
+
+# --- Convert ---------------------------------------------------------------------------------------
+for d in "${DEVICES[@]}"; do
+  echo "Moving the base config of $d into module.base"
+  OUT="$WORK/merged/$d.tfstate"
+  move_into "$OUT" module.base
+done
+OUT="$WORK/merged/$ROUTER.tfstate"
 
 for s in "${SERVICES[@]}"; do
   echo "Merging $s"
@@ -121,18 +126,21 @@ for s in "${SERVICES[@]}"; do
   fi
 done
 
-after="$(addresses "$OUT" | wc -l)"
+after="$(total "$WORK"/merged/*.tfstate)"
 if ((before != after)); then
-  echo "Had $((before)) resources before the merge but $((after)) after it. Stopping." >&2
+  echo "Had $before resources before but $after after. Stopping." >&2
   exit 1
 fi
-echo "Merged $((after)) resources into $OUT"
+echo "Converted $after resources into $WORK/merged"
 
 # --- Upload ----------------------------------------------------------------------------------------
 if [[ "$MODE" == "--push" ]]; then
-  (cd "$REPO/infrastructure/$ROUTER" && terragrunt run -- state push "$OUT")
-  echo "Pushed. Now run 'terragrunt plan' in infrastructure/$ROUTER: it should show no changes."
-  echo "To undo: raise 'serial' in $WORK/original/base.tfstate above the pushed one, and push that."
+  for d in "${DEVICES[@]}"; do
+    echo "Pushing $d"
+    (cd "$REPO/infrastructure/mikrotik/$d" && terragrunt run -- state push "$WORK/merged/$d.tfstate")
+  done
+  echo "Pushed. Now run 'terragrunt run --all -- plan' in infrastructure/mikrotik: it should show no changes."
+  echo "To undo: raise 'serial' in the files in $WORK/original above the pushed ones, and push those."
 else
   echo "Nothing was uploaded. Run again with --push to do that."
 fi

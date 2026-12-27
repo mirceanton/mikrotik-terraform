@@ -1,8 +1,8 @@
-# Shared by every MikroTik unit: the provider, and the `base` module inputs that are the same on all
-# devices. A unit's directory name picks its address from `devices` in globals.hcl, and the part
-# after the dash becomes its hostname (switch-hex -> HEX).
+# Shared by every MikroTik unit. A unit is a thin layer over the OpenTofu code of the same name in
+# devices/: this file adds the source, the provider, and the settings that all devices have in common.
 #
-# Units read the common inputs from `include.device.locals.base` and add their own ports to them.
+# The unit's directory name also picks its address from `devices` in globals.hcl, and the part after
+# the dash becomes its hostname (switch-hex -> HEX).
 locals {
   globals = read_terragrunt_config(find_in_parent_folders("globals.hcl")).locals
   unit    = basename(get_terragrunt_dir())
@@ -29,6 +29,15 @@ locals {
       src_address = local.address
     }
   }
+}
+
+# The double slash makes Terragrunt copy the whole repo, as devices/ uses the modules in modules/
+terraform {
+  source = "${dirname(find_in_parent_folders("root.hcl"))}//devices/${local.unit}"
+}
+
+inputs = {
+  base = local.base
 }
 
 generate "provider" {

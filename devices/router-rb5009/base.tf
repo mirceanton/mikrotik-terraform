@@ -12,7 +12,7 @@ locals {
 }
 
 module "base" {
-  source = "../../../modules/base"
+  source = "../../modules/base"
 
   hostname              = var.base.hostname
   timezone              = var.base.timezone
@@ -56,14 +56,14 @@ module "base" {
   })
 
   ethernet_interfaces = {
-    "sfp-sfpplus1" = { comment = "CRS310", untagged = "Management", tagged = local.all_but_management_vlans }
+    "sfp-sfpplus1" = { comment = "CRS310", untagged = var.base.vlans.Management.name, tagged = local.all_but_management_vlans }
     "ether1"       = {}
-    "ether2"       = { comment = "NAS BMC", untagged = "Management" }
-    "ether3"       = { comment = "Comet X", untagged = "Management" }
-    "ether4"       = { comment = "NAS eno1 (mgmt)", untagged = "Management" }
-    "ether5"       = { comment = "cAP XL", untagged = "Management", tagged = ["Untrusted", "Guest"] }
-    "ether6"       = { comment = "NAS eno2 (Storage backup)", untagged = "Storage" }
-    "ether7"       = { comment = "Lenovo Tiny", untagged = "DMZ" }
+    "ether2"       = { comment = "NAS BMC", untagged = var.base.vlans.Management.name }
+    "ether3"       = { comment = "Comet X", untagged = var.base.vlans.Management.name }
+    "ether4"       = { comment = "NAS eno1 (mgmt)", untagged = var.base.vlans.Management.name }
+    "ether5"       = { comment = "cAP XL", untagged = var.base.vlans.Management.name, tagged = [var.base.vlans.Untrusted.name, var.base.vlans.Guest.name] }
+    "ether6"       = { comment = "NAS eno2 (Storage backup)", untagged = var.base.vlans.Storage.name }
+    "ether7"       = { comment = "Lenovo Tiny", untagged = var.base.vlans.DMZ.name }
 
     (local.wan_port) = { comment = "Digi Uplink", bridge_port = false }
   }

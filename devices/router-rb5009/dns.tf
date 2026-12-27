@@ -2,7 +2,7 @@
 # DNS server. Records for static DHCP leases come from dhcp.tf; this is everything else.
 # =================================================================================================
 module "dns" {
-  source = "../../../modules/dns-server"
+  source = "../../modules/dns-server"
 
   upstream_dns = ["1.1.1.1", "8.8.8.8"]
   adlist_url   = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
