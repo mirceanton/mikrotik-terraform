@@ -41,6 +41,21 @@ variable "ntp_mode" {
 }
 
 # =================================================================================================
+# Logging
+# =================================================================================================
+variable "syslog" {
+  type = object({
+    remote      = string
+    remote_port = optional(number, 514)
+    src_address = string
+    prefix      = optional(string)
+    topics      = optional(set(string), ["critical", "error", "info", "warning"])
+  })
+  default     = null
+  description = "Remote syslog server to forward the device's log to over UDP. 'src_address' is the address on this device the messages are sent from, 'prefix' defaults to the hostname, and each topic gets its own rule. Leave null to disable forwarding."
+}
+
+# =================================================================================================
 # Management access
 # =================================================================================================
 variable "mac_server_interfaces" {

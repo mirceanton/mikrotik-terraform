@@ -1,6 +1,6 @@
 # mikrotik-base
 
-A Terraform module for configuring MikroTik (RouterOS) devices with a consistent baseline. Manages system identity, timezone, NTP, IPv6 settings, TLS certificates, IP services, bridge and VLAN configuration, bonding, user management, and MAC/bandwidth server settings.
+A Terraform module for configuring MikroTik (RouterOS) devices with a consistent baseline. Manages system identity, timezone, NTP, IPv6 settings, TLS certificates, IP services, bridge and VLAN configuration, bonding, user management, remote syslog forwarding, and MAC/bandwidth server settings.
 
 ## Usage
 
@@ -85,6 +85,8 @@ module "mikrotik" {
 | [routeros_system_certificate.webfig](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_certificate) | resource |
 | [routeros_system_clock.timezone](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_clock) | resource |
 | [routeros_system_identity.identity](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_identity) | resource |
+| [routeros_system_logging.syslog](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_logging) | resource |
+| [routeros_system_logging_action.syslog](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_logging_action) | resource |
 | [routeros_system_ntp_client.client](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_ntp_client) | resource |
 | [routeros_system_ntp_server.server](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_ntp_server) | resource |
 | [routeros_system_user.users](https://registry.terraform.io/providers/terraform-routeros/routeros/latest/docs/resources/system_user) | resource |
@@ -118,6 +120,7 @@ module "mikrotik" {
 | <a name="input_mac_server_interfaces"></a> [mac\_server\_interfaces](#input\_mac\_server\_interfaces) | Interface list to allow MAC server access on (e.g., 'all', 'none', or a specific interface list name). | `string` | `"all"` | no |
 | <a name="input_ntp_mode"></a> [ntp\_mode](#input\_ntp\_mode) | NTP client mode. Valid values: unicast, broadcast, multicast, manycast. | `string` | `"unicast"` | no |
 | <a name="input_ntp_servers"></a> [ntp\_servers](#input\_ntp\_servers) | List of NTP server addresses for time synchronization. | `list(string)` | <pre>[<br/>  "time.cloudflare.com"<br/>]</pre> | no |
+| <a name="input_syslog"></a> [syslog](#input\_syslog) | Remote syslog server to forward the device's log to over UDP. 'src\_address' is the address on this device the messages are sent from, 'prefix' defaults to the hostname, and each topic gets its own rule. Leave null to disable forwarding. | <pre>object({<br/>    remote      = string<br/>    remote_port = optional(number, 514)<br/>    src_address = string<br/>    prefix      = optional(string)<br/>    topics      = optional(set(string), ["critical", "error", "info", "warning"])<br/>  })</pre> | `null` | no |
 | <a name="input_timezone"></a> [timezone](#input\_timezone) | The timezone to set on the device (e.g., 'UTC', 'America/New\_York', 'Europe/London'). | `string` | `"UTC"` | no |
 | <a name="input_tls_version"></a> [tls\_version](#input\_tls\_version) | TLS version to use for SSL-enabled IP services (api-ssl, www-ssl). | `string` | `"only-1.2"` | no |
 | <a name="input_users"></a> [users](#input\_users) | Map of users to create. Keys are usernames. If password is omitted, a random 16-character password is generated. | <pre>map(object({<br/>    group              = string<br/>    password           = optional(string)<br/>    comment            = optional(string, "")<br/>    address            = optional(string, "")<br/>    inactivity_policy  = optional(string)<br/>    inactivity_timeout = optional(string)<br/>  }))</pre> | `{}` | no |
