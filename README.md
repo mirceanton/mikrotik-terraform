@@ -54,14 +54,15 @@ I was initially planning to also add some more details about my network, like VL
 │   │   └── secondary/      # Secondary zone
 │   └── mikrotik/           # MikroTik device configurations
 │       ├── globals.hcl     # Shared global variables (VLANs, DNS, users, etc.)
-│       ├── device.hcl      # What every device unit shares: source, provider, common settings
-│       └── <device>/       # One unit per device: dependencies and secrets
-├── devices/                # OpenTofu code of each device, built from modules/
-│   ├── router-rb5009/      # Router: base, DHCP, DNS, firewall, WAN, WiFi, WireGuard
-│   ├── switch-crs310/      # Rack switch
-│   ├── switch-hex/         # Living room switch
-│   └── ap-capxl/           # Access point
-├── modules/                # Reusable RouterOS modules (base, capsman, dhcp-server, dns-server, firewall)
+│       ├── device.hcl      # Provider and base module inputs shared by every device
+│       ├── router-rb5009/  # Router: router module, one file of values per area (DHCP, firewall, etc.)
+│       ├── switch-crs310/  # Rack switch: base module + port map
+│       ├── switch-hex/     # Living room switch: base module + port map
+│       └── ap-capxl/       # Access point: base module + port map
+├── modules/                # RouterOS modules
+│   ├── base/               # What every device gets: system, users, bridge, VLANs, ports
+│   ├── router/             # base + DHCP, DNS, firewall, WAN, WiFi and WireGuard
+│   └── ...                 # What router is built from (capsman, dhcp-server, dns-server, firewall)
 ├── root.hcl               # Root Terragrunt configuration (remote state)
 └── README.md              # This file, lol
 ```

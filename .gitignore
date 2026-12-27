@@ -3,6 +3,5 @@
 backend.tf
 .envrc
 
-# Created by validating the modules and devices; the real lock files live next to each terragrunt.hcl
+# Created by validating the modules; the real lock files live next to each terragrunt.hcl
 modules/*/.terraform.lock.hcl
-devices/*/.terraform.lock.hcl

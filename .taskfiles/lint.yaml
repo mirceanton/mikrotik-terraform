@@ -27,14 +27,14 @@ tasks:
   terragrunt: terragrunt hcl format
 
   tofu-validate:
-    desc: Run tofu init and validate for every local module and device
+    desc: Run tofu init and validate for every local module
     cmds:
       - for: { var: DIRS }
         task: tofu-validate-one
         vars: { DIR: "{{.ITEM}}" }
     vars:
       DIRS:
-        sh: find modules devices -mindepth 1 -maxdepth 1 -type d
+        sh: find modules -mindepth 1 -maxdepth 1 -type d
 
   tofu-validate-one:
     internal: true

@@ -71,6 +71,8 @@ locals {
   # ===============================================================================================
   # VLAN Definitions 
   # =============================================================================================== 
+  all_vlans                = keys(local.vlans)
+  all_but_management_vlans = [for name, vlan in local.vlans : vlan.name if name != "Management"]
   vlans = {
     Trusted   = { name = "Trusted", vlan_id = 1969 }
     Untrusted = { name = "Untrusted", vlan_id = 1942 }

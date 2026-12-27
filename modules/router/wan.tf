@@ -2,9 +2,9 @@
 # Internet uplink and dynamic DNS
 # =================================================================================================
 resource "routeros_interface_pppoe_client" "wan" {
-  name              = "PPPoE-Digi"
-  comment           = "Digi PPPoE Client"
-  interface         = local.wan_port
+  name              = var.wan.name
+  comment           = var.wan.comment
+  interface         = var.wan.interface
   user              = var.pppoe_username
   password          = var.pppoe_password
   profile           = "default"
@@ -15,7 +15,7 @@ resource "routeros_interface_pppoe_client" "wan" {
   depends_on = [module.base]
 }
 
-# The *.sn.mynetname.net name that the Cloudflare `vpn` records point at
+# Gives the router its *.sn.mynetname.net name (the `ddns_name` output)
 resource "routeros_ip_cloud" "ddns" {
   ddns_enabled         = "yes"
   ddns_update_interval = "1m"

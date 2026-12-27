@@ -6,7 +6,9 @@
 # =================================================================================================
 locals {
   public_dns = ["1.1.1.1", "1.0.0.1", "8.8.8.8"]
+}
 
+inputs = {
   dhcp_servers = {
     Management = {
       network   = "10.0.0.0/24"
@@ -124,18 +126,4 @@ locals {
       dns_servers = local.public_dns
     }
   }
-}
-
-module "dhcp" {
-  source   = "../../modules/dhcp-server"
-  for_each = local.dhcp_servers
-
-  interface     = local.vlan[each.key]
-  network       = each.value.network
-  address       = "${cidrhost(each.value.network, 1)}/${split("/", each.value.network)[1]}"
-  gateway       = cidrhost(each.value.network, 1)
-  dhcp_pool     = [each.value.dhcp_pool]
-  dns_servers   = try(each.value.dns_servers, [cidrhost(each.value.network, 1)])
-  domain        = each.value.domain
-  static_leases = try(each.value.static_leases, {})
 }

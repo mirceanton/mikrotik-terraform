@@ -2,9 +2,9 @@
 # WireGuard VPN server
 # =================================================================================================
 resource "routeros_interface_wireguard" "server" {
-  name        = "wg1"
-  comment     = "WireGuard VPN server"
-  listen_port = 13231
+  name        = var.wireguard_server.name
+  comment     = var.wireguard_server.comment
+  listen_port = var.wireguard_server.listen_port
   mtu         = 1420
   disabled    = false
 
@@ -12,8 +12,8 @@ resource "routeros_interface_wireguard" "server" {
 }
 
 resource "routeros_ip_address" "wireguard" {
-  address   = "172.16.69.1/24"
+  address   = var.wireguard_server.address
   interface = routeros_interface_wireguard.server.name
-  comment   = "WireGuard VPN server"
+  comment   = var.wireguard_server.comment
   disabled  = false
 }

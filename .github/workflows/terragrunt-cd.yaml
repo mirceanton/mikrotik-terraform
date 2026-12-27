@@ -10,7 +10,6 @@ on:
     paths:
       - root.hcl
       - infrastructure/**
-      - devices/**
       - modules/**
 
 concurrency:
