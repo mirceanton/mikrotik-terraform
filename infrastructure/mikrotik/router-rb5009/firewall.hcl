@@ -9,45 +9,35 @@ locals {
 
   wan_interface       = read_terragrunt_config("${get_terragrunt_dir()}/wan.hcl").inputs.wan.name
   wireguard_interface = local.net.wireguard.interface
+
+  # One address list per tag used in network.hcl. A tag missing here fails the unit, so every list
+  # gets a description.
+  address_list_comments = {
+    "home-cluster"             = "Home (HomeOps) cluster nodes"
+    "utils-cluster"            = "Utils cluster nodes"
+    "no-internet"              = "Hosts that must not have internet access"
+    "wireguard-trusted"        = "Personal WireGuard devices with trusted-level access"
+    "exposed-services"         = "Services exposed to other VLANs"
+    "home-assistant-devices"   = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
+    "mikrotik-devices"         = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
+    "mikrotik-metrics-targets" = "MikroTik switches/APs scraped by the utils cluster"
+  }
 }
 
 inputs = {
   firewall = {
-    address_lists = {
-      "no-internet" = {
-        comment   = "Hosts that must not have internet access"
-        addresses = [local.hosts.Management["comet-x"].ip, local.hosts.Untrusted.dehumidifier.ip]
-      }
-      "wireguard-trusted" = {
-        comment   = "Personal WireGuard devices with trusted-level access"
-        addresses = [local.hosts.wg1.mirkphone.ip, local.hosts.wg1.mirkbook.ip]
-      }
-      "exposed-services" = {
-        comment = "Services exposed to other VLANs"
-        addresses = [
-          local.hosts.Services["kubernetes-gateway"].ip,
-          local.hosts.Services.mqtt.ip,
-          local.hosts.Services.minecraft.ip,
-          local.hosts.Storage.nas.ip
-        ]
-      }
-      "home-assistant-devices" = {
-        comment   = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
-        addresses = [local.hosts.Untrusted["bambu-printer"].ip, local.hosts.Untrusted["smart-tv"].ip]
-      }
-      "mikrotik-devices" = {
-        comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
-        addresses = [local.hosts.Management.hex.ip, local.hosts.Management["cap-ax"].ip, local.hosts.Management.crs310.ip]
-      }
-      "mikrotik-metrics-targets" = {
-        comment   = "MikroTik switches/APs scraped by the utils cluster"
-        addresses = [local.hosts.Management.hex.ip, local.hosts.Management["cap-ax"].ip]
-      }
-      "node-exporter-targets" = {
-        comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
-        addresses = [local.hosts.Untrusted["mirkdesk-pi"].ip, local.hosts.Untrusted["livingroom-pi"].ip]
-      }
-    }
+    address_lists = merge(
+      {
+        for tag, addresses in local.net.tagged :
+        tag => { comment = local.address_list_comments[tag], addresses = addresses }
+      },
+      {
+        "cloudflare" = {
+          comment   = "Cloudflare proxy IPv4 ranges, the only sources allowed to reach the DMZ gateway"
+          addresses = local.net.external.cloudflare_proxy_ipv4
+        }
+      },
+    )
 
     interface_lists = {
       WAN = {
@@ -69,8 +59,17 @@ inputs = {
           local.vlan.Untrusted,
           local.vlan.Management,
           local.vlan.Services,
-          local.vlan.Utils,
-          local.vlan.DMZ
+          local.vlan.Utils
+          # DMZ is deliberately absent: it gets a narrower set of ports (allow-DMZ-to-internet-*)
+        ]
+      }
+      # Internet-facing and guest zones. They get DHCP + ICMP from the router and the internet,
+      # nothing else: no router DNS (their DHCP hands out public resolvers), no internal VLANs.
+      ISOLATED = {
+        comment = "Zones that must never reach the router or internal networks"
+        interfaces = [
+          local.vlan.DMZ,
+          local.vlan.Guest
         ]
       }
       NFS_CLIENTS = {
@@ -96,6 +95,20 @@ inputs = {
         out_interface_list = "WAN"
         order              = 100
       }
+      # HTTPS only: set Cloudflare to "Always Use HTTPS" + SSL "Full (strict)" so it never talks to
+      # the origin on port 80. Anything not coming from Cloudflare is not forwarded and falls
+      # through to the input chain, where it is dropped.
+      "dstnat-cloudflare-to-dmz-gateway" = {
+        comment           = "Cloudflare-proxied HTTPS -> envoy-external on the public cluster"
+        chain             = "dstnat"
+        action            = "dst-nat"
+        protocol          = "tcp"
+        dst_port          = "443"
+        in_interface_list = "WAN"
+        src_address_list  = "cloudflare"
+        to_addresses      = local.hosts.DMZ["envoy-external"].ip
+        order             = 200
+      }
     }
 
     filter_rules = {
@@ -115,35 +128,14 @@ inputs = {
         connection_state = "established,related,untracked"
         order            = 110
       }
-      "asymmetric-routing-fix-trusted-to-mgmt" = {
-        chain            = "forward"
-        action           = "accept"
-        connection_state = "invalid"
-        in_interface     = local.vlan.Trusted
-        out_interface    = local.vlan.Management
-        order            = 120
-      }
-      "asymmetric-routing-fix-trusted-to-svc" = {
-        chain            = "forward"
-        action           = "accept"
-        connection_state = "invalid"
-        in_interface     = local.vlan.Trusted
-        out_interface    = local.vlan.Services
-        order            = 121
-      }
-      "asymmetric-routing-fix-mgmt-to-svc" = {
-        chain            = "forward"
-        action           = "accept"
-        connection_state = "invalid"
-        in_interface     = local.vlan.Management
-        out_interface    = local.vlan.Services
-        order            = 122
-      }
+      # NAS web UI/SSH live on its Management IP but it routes via Storage; drop once the NAS UI
+      # moves onto the bond.
       "asymmetric-routing-fix-wg-to-mgmt" = {
         chain            = "forward"
         action           = "accept"
         connection_state = "invalid"
         in_interface     = local.wireguard_interface
+        src_address_list = "wireguard-trusted"
         out_interface    = local.vlan.Management
         order            = 123
       }
@@ -158,10 +150,48 @@ inputs = {
       # GLOBAL RULES - Input Chain
       # =========================================================================
       "accept-capsman-loopback" = {
+        chain        = "input"
+        action       = "accept"
+        in_interface = "lo"
+        dst_address  = "127.0.0.1"
+        order        = 200
+      }
+
+      # ISOLATED zones get DHCP + ICMP from the router and nothing else. Must stay above the
+      # allow-LAN-* rules, since LAN also contains these VLANs.
+      "allow-ISOLATED-dhcp" = {
+        chain             = "input"
+        action            = "accept"
+        protocol          = "udp"
+        dst_port          = "67"
+        in_interface_list = "ISOLATED"
+        order             = 201
+      }
+      "allow-ISOLATED-icmp" = {
+        chain             = "input"
+        action            = "accept"
+        protocol          = "icmp"
+        in_interface_list = "ISOLATED"
+        order             = 202
+      }
+      "drop-ISOLATED-input" = {
+        chain             = "input"
+        action            = "drop"
+        in_interface_list = "ISOLATED"
+        order             = 203
+      }
+
+      # Router admin services (SSH, REST/www-ssl, Winbox, API, API-SSL) answer only on the
+      # Management address. Who may reach that address is decided by the rules below (Trusted,
+      # WG-trusted, Management, and the home-cluster/utils-cluster exceptions).
+      "drop-admin-services-off-mgmt-ip" = {
+        comment     = "Router admin services only on the Management IP"
         chain       = "input"
-        action      = "accept"
-        dst_address = "127.0.0.1"
-        order       = 200
+        action      = "drop"
+        protocol    = "tcp"
+        dst_port    = "22,80,443,8291,8728,8729"
+        dst_address = "!${local.net.router.Management}"
+        order       = 204
       }
       "allow-LAN-icmp" = {
         chain             = "input"
@@ -177,14 +207,6 @@ inputs = {
         dst_port          = "67"
         in_interface_list = "LAN"
         order             = 211
-      }
-      "allow-LAN-dhcp-68" = {
-        chain             = "input"
-        action            = "accept"
-        protocol          = "udp"
-        dst_port          = "68"
-        in_interface_list = "LAN"
-        order             = 212
       }
       "allow-LAN-dns-tcp" = {
         chain             = "input"
@@ -219,50 +241,55 @@ inputs = {
       # =========================================================================
       # ZONE-BASED RULES
       # =========================================================================
+      # Explicit guard so that no allow rule added below can ever open a path from the DMZ (public
+      # cluster) or Guest into an internal VLAN. Replies to connections initiated from inside are
+      # already accepted by the established/related rule above.
+      "drop-ISOLATED-to-internal" = {
+        comment            = "DMZ/Guest may only reach the internet"
+        chain              = "forward"
+        action             = "drop"
+        in_interface_list  = "ISOLATED"
+        out_interface_list = "!WAN"
+        order              = 1050
+      }
+
       "allow-MANAGEMENT-input" = {
         chain        = "input"
         action       = "accept"
         in_interface = local.vlan.Management
         order        = 1100
       }
-      "allow-MANAGEMENT-to-LAN" = {
-        chain              = "forward"
-        action             = "accept"
-        in_interface       = local.vlan.Management
-        out_interface_list = "LAN"
-        order              = 1110
-      }
-      "allow-PN64-to-router-api" = {
-        comment      = "external-dns (mikrotik webhook) on the home cluster"
-        chain        = "input"
-        action       = "accept"
-        protocol     = "tcp"
-        dst_port     = "443"
-        in_interface = local.vlan.Services
-        src_address  = local.hosts.Services.pn64.ip
-        order        = 1120
+      "allow-home-cluster-to-router-api" = {
+        comment          = "external-dns (mikrotik webhook) on the home cluster"
+        chain            = "input"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        order            = 1120
       }
 
-      "allow-zimaboard-to-router-api" = {
-        comment      = "external-dns (mikrotik webhook) on the utils cluster"
-        chain        = "input"
-        action       = "accept"
-        protocol     = "tcp"
-        dst_port     = "443"
-        in_interface = local.vlan.Utils
-        src_address  = local.hosts.Utils.zimaboard.ip
-        order        = 1121
+      "allow-utils-cluster-to-router-api" = {
+        comment          = "external-dns (mikrotik webhook) on the utils cluster"
+        chain            = "input"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        order            = 1121
       }
 
-      "allow-zimaboard-to-router-metrics" = {
-        comment      = "MikroTik exporter on utils -> router API-SSL"
-        chain        = "input"
-        action       = "accept"
-        protocol     = "tcp"
-        dst_port     = "8729"
-        in_interface = local.vlan.Utils
-        src_address  = local.hosts.Utils.zimaboard.ip
-        order        = 1122
+      "allow-utils-cluster-to-router-metrics" = {
+        comment          = "MikroTik exporter on utils -> router API-SSL"
+        chain            = "input"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "8729"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        order            = 1122
       }
 
       "allow-WG-TRUSTED-input" = {
@@ -278,13 +305,6 @@ inputs = {
         in_interface     = local.wireguard_interface
         src_address_list = "wireguard-trusted"
         order            = 1300
-      }
-      "allow-Trusted-through-WG" = {
-        chain         = "forward"
-        action        = "accept"
-        in_interface  = local.vlan.Trusted
-        out_interface = local.wireguard_interface
-        order         = 1310
       }
 
       # Has to stay above allow-INTERNET_ONLY-to-internet, which covers the Management VLAN
@@ -302,6 +322,46 @@ inputs = {
         in_interface_list  = "INTERNET_ONLY"
         out_interface_list = "WAN"
         order              = 1400
+      }
+      # The public cluster only needs web, DNS and NTP outbound (Flux over HTTPS, OCI/image pulls,
+      # ACME DNS-01 + external-dns via the Cloudflare API, Talos NTP).
+      "allow-DMZ-to-internet-tcp" = {
+        chain              = "forward"
+        action             = "accept"
+        protocol           = "tcp"
+        dst_port           = "53,80,443"
+        in_interface       = local.vlan.DMZ
+        out_interface_list = "WAN"
+        order              = 1430
+      }
+      "allow-DMZ-to-internet-udp" = {
+        chain              = "forward"
+        action             = "accept"
+        protocol           = "udp"
+        dst_port           = "53,123"
+        in_interface       = local.vlan.DMZ
+        out_interface_list = "WAN"
+        order              = 1431
+      }
+      "allow-DMZ-to-internet-icmp" = {
+        chain              = "forward"
+        action             = "accept"
+        protocol           = "icmp"
+        in_interface       = local.vlan.DMZ
+        out_interface_list = "WAN"
+        order              = 1432
+      }
+      "allow-cloudflare-to-dmz-gateway" = {
+        comment           = "Port-forwarded HTTPS from Cloudflare -> envoy-external (see dstnat rule)"
+        chain             = "forward"
+        action            = "accept"
+        protocol          = "tcp"
+        dst_port          = "443"
+        in_interface_list = "WAN"
+        src_address_list  = "cloudflare"
+        out_interface     = local.vlan.DMZ
+        dst_address       = local.hosts.DMZ["envoy-external"].ip
+        order             = 1440
       }
       "allow-CLIENTS-to-services" = {
         chain             = "forward"
@@ -329,230 +389,194 @@ inputs = {
         dst_address       = local.hosts.Storage.nas.ip
         order             = 1404
       }
-      "allow-PN64-to-nas-https" = {
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "443"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Storage
-        dst_address   = local.hosts.Storage.nas.ip
-        order         = 1405
-      }
-      "allow-PN64-to-zigbee-coordinator" = {
-        comment       = "zigbee2mqtt on the home cluster -> SLZB/Sonoff coordinator"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "6638"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Management
-        dst_address   = local.hosts.Management["sonoff-dongle-max"].ip
-        order         = 1406
-      }
-      "allow-PN64-to-zigbee-coordinator-icmp" = {
-        comment       = "blackbox ping probe that gates zigbee2mqtt via KEDA"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "icmp"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Management
-        dst_address   = local.hosts.Management["sonoff-dongle-max"].ip
-        order         = 1407
-      }
-      "allow-PN64-to-home-assistant-devices" = {
-        comment          = "Home Assistant integrations (bambu_lab MQTT/FTPS/camera, androidtv_remote)"
-        chain            = "forward"
-        action           = "accept"
-        protocol         = "tcp"
-        in_interface     = local.vlan.Services
-        src_address      = local.hosts.Services.pn64.ip
-        out_interface    = local.vlan.Untrusted
-        dst_address_list = "home-assistant-devices"
-        order            = 1408
-      }
-      # --- Monitoring from the home cluster (Prometheus / blackbox / ipmi-exporter) ---
-      "allow-PN64-to-nas-metrics" = {
-        comment       = "node-exporter 9100, cadvisor 8080, smartctl-exporter 9633 on the NAS"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "8080,9100,9633"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Storage
-        dst_address   = local.hosts.Storage.nas.ip
-        order         = 1409
-      }
-      "allow-PN64-to-gaming-pc-ssh" = {
-        comment       = "Home Assistant Strata switch -> gaming PC SSH"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "22"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Untrusted
-        dst_address   = local.hosts.Untrusted["gaming-pc"].ip
-        order         = 1410
-      }
-      "allow-PN64-to-gaming-pc-strata" = {
-        comment       = "Home cluster AgentGateway -> gaming PC Strata (8080), TEI (8081-8082), rerank proxy (8083), Speaches (8084)"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "8080-8084"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Untrusted
-        dst_address   = local.hosts.Untrusted["gaming-pc"].ip
-        order         = 1424
-      }
-      "allow-PN64-to-node-exporters" = {
-        comment          = "node-exporter on hosts outside the cluster"
-        chain            = "forward"
-        action           = "accept"
-        protocol         = "tcp"
-        dst_port         = "9100"
-        in_interface     = local.vlan.Services
-        src_address      = local.hosts.Services.pn64.ip
-        dst_address_list = "node-exporter-targets"
-        order            = 1411
-      }
-      "allow-PN64-to-mikrotik-api" = {
-        comment          = "self-hosted GitHub runners (Terragrunt CD) -> MikroTik REST API"
+      "allow-home-cluster-to-nas-https" = {
         chain            = "forward"
         action           = "accept"
         protocol         = "tcp"
         dst_port         = "443"
         in_interface     = local.vlan.Services
-        src_address      = local.hosts.Services.pn64.ip
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Storage
+        dst_address      = local.hosts.Storage.nas.ip
+        order            = 1405
+      }
+      "allow-home-cluster-to-zigbee-coordinator" = {
+        comment          = "zigbee2mqtt on the home cluster -> SLZB/Sonoff coordinator"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "6638"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
         out_interface    = local.vlan.Management
-        dst_address_list = "mikrotik-devices"
-        order            = 1413
+        dst_address      = local.hosts.Management["sonoff-dongle-max"].ip
+        order            = 1406
       }
-      "allow-PN64-to-nas-api" = {
-        comment       = "self-hosted GitHub runners (truenas-terraform) -> TrueNAS WebSocket API on nas.mgmt"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "443"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Management
-        dst_address   = local.hosts.Management.nas.ip
-        order         = 1414
+      "allow-home-cluster-to-zigbee-coordinator-icmp" = {
+        comment          = "blackbox ping probe that gates zigbee2mqtt via KEDA"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "icmp"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Management
+        dst_address      = local.hosts.Management["sonoff-dongle-max"].ip
+        order            = 1407
       }
-      "allow-zimaboard-to-mikrotik-api" = {
+      "allow-home-cluster-to-home-assistant-devices" = {
+        comment          = "Home Assistant integrations (bambu_lab MQTT/FTPS/camera, androidtv_remote)"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Untrusted
+        dst_address_list = "home-assistant-devices"
+        order            = 1408
+      }
+      "allow-home-cluster-to-gaming-pc-ssh" = {
+        comment          = "Home Assistant Strata switch -> gaming PC SSH"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "22"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Untrusted
+        dst_address      = local.hosts.Untrusted["gaming-pc"].ip
+        order            = 1410
+      }
+      "allow-home-cluster-to-gaming-pc-strata" = {
+        comment          = "Home cluster AgentGateway -> gaming PC Strata (8080), TEI (8081-8082), rerank proxy (8083), Speaches (8084)"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "8080-8084"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Untrusted
+        dst_address      = local.hosts.Untrusted["gaming-pc"].ip
+        order            = 1424
+      }
+      "allow-home-cluster-to-nas-api" = {
+        comment          = "self-hosted GitHub runners (truenas-terraform) -> TrueNAS WebSocket API on nas.mgmt"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Management
+        dst_address      = local.hosts.Management.nas.ip
+        order            = 1414
+      }
+      "allow-utils-cluster-to-mikrotik-api" = {
         comment          = "GitHub runners on the utils cluster (Terragrunt CD) -> MikroTik REST API"
         chain            = "forward"
         action           = "accept"
         protocol         = "tcp"
         dst_port         = "443"
         in_interface     = local.vlan.Utils
-        src_address      = local.hosts.Utils.zimaboard.ip
+        src_address_list = "utils-cluster"
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-devices"
         order            = 1415
       }
-      "allow-zimaboard-to-nas-api" = {
-        comment       = "GitHub runners on the utils cluster (truenas-terraform) -> TrueNAS WebSocket API"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "443"
-        in_interface  = local.vlan.Utils
-        src_address   = local.hosts.Utils.zimaboard.ip
-        out_interface = local.vlan.Management
-        dst_address   = local.hosts.Management.nas.ip
-        order         = 1416
+      "allow-utils-cluster-to-nas-api" = {
+        comment          = "GitHub runners on the utils cluster (truenas-terraform) -> TrueNAS WebSocket API"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        out_interface    = local.vlan.Management
+        dst_address      = local.hosts.Management.nas.ip
+        order            = 1416
       }
-      "allow-zimaboard-to-nas-metrics" = {
-        comment       = "Prometheus on utils -> TrueNAS exporters"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "8080,9100,9633"
-        in_interface  = local.vlan.Utils
-        src_address   = local.hosts.Utils.zimaboard.ip
-        out_interface = local.vlan.Storage
-        dst_address   = local.hosts.Storage.nas.ip
-        order         = 1419
+      "allow-utils-cluster-to-nas-metrics" = {
+        comment          = "Prometheus on utils -> TrueNAS exporters"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "8080,9100,9633"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        out_interface    = local.vlan.Storage
+        dst_address      = local.hosts.Storage.nas.ip
+        order            = 1419
       }
-      "allow-zimaboard-to-nas-bmc-ipmi" = {
-        comment       = "admin ipmi-exporter -> NAS BMC (RMCP+)"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "udp"
-        dst_port      = "623"
-        in_interface  = local.vlan.Utils
-        src_address   = local.hosts.Utils.zimaboard.ip
-        out_interface = local.vlan.Management
-        dst_address   = local.hosts.Management["bmc-nas"].ip
-        order         = 1421
+      "allow-utils-cluster-to-nas-bmc-ipmi" = {
+        comment          = "admin ipmi-exporter -> NAS BMC (RMCP+)"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "udp"
+        dst_port         = "623"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        out_interface    = local.vlan.Management
+        dst_address      = local.hosts.Management["bmc-nas"].ip
+        order            = 1421
       }
-      "allow-zimaboard-to-livingroom-pi-metrics" = {
-        comment       = "admin Prometheus -> living room Pi node-exporter"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "9100"
-        in_interface  = local.vlan.Utils
-        src_address   = local.hosts.Utils.zimaboard.ip
-        out_interface = local.vlan.Untrusted
-        dst_address   = local.hosts.Untrusted["livingroom-pi"].ip
-        order         = 1422
+      "allow-utils-cluster-to-livingroom-pi-metrics" = {
+        comment          = "admin Prometheus -> living room Pi node-exporter"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "9100"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        out_interface    = local.vlan.Untrusted
+        dst_address      = local.hosts.Untrusted["livingroom-pi"].ip
+        order            = 1422
       }
-      "allow-zimaboard-to-mikrotik-metrics" = {
+      "allow-utils-cluster-to-mikrotik-metrics" = {
         comment          = "MikroTik exporter on utils -> switches and AP API-SSL"
         chain            = "forward"
         action           = "accept"
         protocol         = "tcp"
         dst_port         = "8729"
         in_interface     = local.vlan.Utils
-        src_address      = local.hosts.Utils.zimaboard.ip
+        src_address_list = "utils-cluster"
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-metrics-targets"
         order            = 1420
       }
-      "allow-PN64-to-utils-connect" = {
-        comment       = "external-secrets on the home cluster -> 1Password Connect on the utils cluster"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "443"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Utils
-        dst_address   = local.hosts.Utils["onepassword-connect"].ip
-        order         = 1417
+      "allow-home-cluster-to-utils-connect" = {
+        comment          = "external-secrets on the home cluster -> 1Password Connect on the utils cluster"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Utils
+        dst_address      = local.hosts.Utils["onepassword-connect"].ip
+        order            = 1417
       }
-      "allow-PN64-to-utils-keycloak" = {
-        comment       = "Home Envoy -> dedicated Keycloak gateway on the utils cluster"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "443"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Utils
-        dst_address   = local.hosts.Utils["keycloak-gateway"].ip
-        order         = 1423
+      "allow-home-cluster-to-utils-keycloak" = {
+        comment          = "Home Envoy -> dedicated Keycloak gateway on the utils cluster"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Utils
+        dst_address      = local.hosts.Utils["keycloak-gateway"].ip
+        order            = 1423
       }
-      "allow-PN64-to-utils-registry" = {
-        comment       = "Home cluster node -> dedicated registry gateway on the utils cluster"
-        chain         = "forward"
-        action        = "accept"
-        protocol      = "tcp"
-        dst_port      = "443"
-        in_interface  = local.vlan.Services
-        src_address   = local.hosts.Services.pn64.ip
-        out_interface = local.vlan.Utils
-        dst_address   = local.hosts.Utils["registry-gateway"].ip
-        order         = 1418
+      "allow-home-cluster-to-utils-registry" = {
+        comment          = "Home cluster node -> dedicated registry gateway on the utils cluster"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Utils
+        dst_address      = local.hosts.Utils["registry-gateway"].ip
+        order            = 1418
       }
       "allow-NAS-to-utils-syslog" = {
         comment       = "TrueNAS -> syslog (victoria-logs) on the utils cluster"
@@ -566,13 +590,25 @@ inputs = {
         dst_address   = local.hosts.Utils["victoria-logs"].ip
         order         = 1425
       }
-      "allow-PN64-icmp-to-LAN" = {
+      "allow-mikrotik-devices-to-utils-syslog" = {
+        comment          = "Switches and AP -> syslog (victoria-logs) on the utils cluster"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "udp"
+        dst_port         = "514"
+        in_interface     = local.vlan.Management
+        src_address_list = "mikrotik-devices"
+        out_interface    = local.vlan.Utils
+        dst_address      = local.hosts.Utils["victoria-logs"].ip
+        order            = 1426
+      }
+      "allow-home-cluster-icmp-to-LAN" = {
         comment            = "blackbox ping probes from the home cluster"
         chain              = "forward"
         action             = "accept"
         protocol           = "icmp"
         in_interface       = local.vlan.Services
-        src_address        = local.hosts.Services.pn64.ip
+        src_address_list   = "home-cluster"
         out_interface_list = "LAN"
         order              = 1412
       }

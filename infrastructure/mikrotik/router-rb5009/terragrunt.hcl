@@ -34,9 +34,14 @@ inputs = {
     })
 
     users = merge(include.device.locals.base.users, {
+      # Only from the WireGuard peers tagged `wireguard-trusted` in network.hcl
+      mircea = merge(include.device.locals.base.users.mircea, {
+        address = join(",", [for ip in local.net.tagged["wireguard-trusted"] : "${ip}/32"])
+      })
       external-dns-home = {
         group              = "external-dns"
         comment            = "External DNS user for the home cluster"
+        address            = join(",", [for ip in local.net.tagged["home-cluster"] : "${ip}/32"])
         inactivity_policy  = "logout"
         inactivity_timeout = "00:02:00"
       }
@@ -61,4 +66,6 @@ inputs = {
       "ether8"       = { comment = "Digi Uplink", bridge_port = false } # used in wan.hcl
     }
   })
+
+  neighbor_discovery_vlans = [local.globals.vlans.Management.name]
 }
