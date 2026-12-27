@@ -24,10 +24,13 @@ terraform {
 inputs = {
   # Same inputs as a switch gives the base module
   base = merge(include.device.locals.base, {
-    syslog = {
-      remote      = local.globals.syslog_server
-      src_address = "10.0.20.1" # its address on the Utils VLAN, where the syslog server is
-    }
+
+    groups = merge(include.device.locals.base.groups, {
+      external-dns = {
+        policies = ["read", "write", "api", "rest-api"]
+        comment  = "External DNS group"
+      }
+    })
 
     users = merge(include.device.locals.base.users, {
       external-dns = {
@@ -42,12 +45,6 @@ inputs = {
         address            = "10.0.20.10/32"
         inactivity_policy  = "logout"
         inactivity_timeout = "00:02:00"
-      }
-    })
-    groups = merge(include.device.locals.base.groups, {
-      external-dns = {
-        policies = ["read", "write", "api", "rest-api"]
-        comment  = "External DNS group"
       }
     })
 
