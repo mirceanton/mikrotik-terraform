@@ -32,6 +32,11 @@ inputs = {
 
   mac_server_interfaces = local.mikrotik_globals.mac_server_interfaces
 
+  syslog = {
+    remote      = local.mikrotik_globals.syslog_server
+    src_address = include.provider.locals.mikrotik_hostname
+  }
+
   vlans = local.mikrotik_globals.vlans
   ethernet_interfaces = {
     "ether1" = { comment = "Rack Downlink", tagged = local.mikrotik_globals.all_vlans }
