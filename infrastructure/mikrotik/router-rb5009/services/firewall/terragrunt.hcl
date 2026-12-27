@@ -576,6 +576,18 @@ inputs = {
       dst_address   = "10.0.20.19"
       order         = 1418
     }
+    "allow-NAS-to-utils-syslog" = {
+      comment       = "TrueNAS -> syslog (victoria-logs) on the utils cluster"
+      chain         = "forward"
+      action        = "accept"
+      protocol      = "tcp"
+      dst_port      = "514"
+      in_interface  = local.mikrotik_globals.vlans.Storage.name
+      src_address   = local.nas_ip
+      out_interface = local.mikrotik_globals.vlans.Utils.name
+      dst_address   = "10.0.20.21"
+      order         = 1425
+    }
     "allow-PN64-icmp-to-LAN" = {
       comment            = "blackbox ping probes from the home cluster"
       chain              = "forward"
