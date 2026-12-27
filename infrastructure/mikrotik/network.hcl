@@ -76,20 +76,13 @@ locals {
       comet-x = { ip = "10.0.0.8", mac = "94:83:C4:F4:74:EC", tags = ["no-internet"] }
       bmc-nas = { ip = "10.0.0.10", mac = "3C:EC:EF:39:1B:70" }
 
-      home-ops = { ip = "10.0.0.15", mac = "74:56:3c:9e:bf:1a" }
-
-      # Proxmox cluster
-      pve02 = { ip = "10.0.0.22", mac = "74:56:3c:99:5b:ce" }
-      pve03 = { ip = "10.0.0.23", mac = "74:56:3c:b2:e5:a8" }
-
       # Other devices
       sonoff-dongle-max = { ip = "10.0.0.99", mac = "94:54:C5:27:FC:DB" }
       nas               = { ip = "10.0.0.245", mac = "3C:EC:EF:20:BE:42" }
     }
 
     Services = {
-      pn64     = { ip = "10.0.10.10", mac = "08:BF:B8:69:9D:C8", tags = ["home-cluster"] }
-      home-ops = { ip = "10.0.10.15", mac = "F4:52:14:87:14:90" }
+      pn64 = { ip = "10.0.10.10", mac = "08:BF:B8:69:9D:C8", tags = ["home-cluster"] }
 
       # LoadBalancer IPs on the home cluster
       kubernetes-gateway = { ip = "10.0.10.250", tags = ["exposed-services"] }
@@ -112,19 +105,12 @@ locals {
     }
 
     Storage = {
-      home-ops = { ip = "10.255.255.15", mac = "f4:52:14:87:14:90" }
-
-      # Proxmox cluster
-      pve02 = { ip = "10.255.255.22", mac = "00:07:43:32:f4:b0" }
-      pve03 = { ip = "10.255.255.23", mac = "00:07:43:32:f4:70" }
-
       nas = { ip = "10.255.255.245", mac = "24:2F:D0:7F:FA:1F", tags = ["exposed-services"] }
     }
 
     Trusted = {
       bomkputer     = { ip = "192.168.69.68", mac = "24:4B:FE:52:D0:65" }
       mirkbook-dock = { ip = "192.168.69.69", mac = "00:E0:4C:70:B2:8C" }
-      nas           = { ip = "192.168.69.245", mac = "BC:24:11:07:54:9A" }
     }
 
     Untrusted = {
