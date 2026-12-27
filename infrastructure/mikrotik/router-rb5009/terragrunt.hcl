@@ -12,35 +12,6 @@ terraform {
   source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/base"
 }
 
-# Adopts the logging resources that services/logging used to manage, instead of recreating them.
-# Remove once applied.
-generate "logging_imports" {
-  path      = "logging_imports.tf"
-  if_exists = "overwrite_terragrunt"
-  contents  = <<-EOF
-    import {
-      to = routeros_system_logging_action.syslog[0]
-      id = "*4"
-    }
-    import {
-      to = routeros_system_logging.syslog["error"]
-      id = "*5"
-    }
-    import {
-      to = routeros_system_logging.syslog["info"]
-      id = "*6"
-    }
-    import {
-      to = routeros_system_logging.syslog["critical"]
-      id = "*7"
-    }
-    import {
-      to = routeros_system_logging.syslog["warning"]
-      id = "*8"
-    }
-  EOF
-}
-
 inputs = {
   hostname                 = upper(split("-", basename(get_terragrunt_dir()))[1])
   certificate_common_name  = include.provider.locals.mikrotik_hostname
@@ -56,8 +27,8 @@ inputs = {
   vlans                    = local.mikrotik_globals.vlans
 
   syslog = {
-    remote      = "10.0.20.21" # admin-ops: victoria-logs syslog service (metallb pool)
-    src_address = "10.0.20.1"  # the only router address its network policy lets in
+    remote      = local.mikrotik_globals.syslog_server
+    src_address = "10.0.20.1" # its address on the Utils VLAN, where the syslog server is
   }
 
   users = merge(local.mikrotik_globals.default_users, {

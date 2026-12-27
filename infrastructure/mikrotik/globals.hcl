@@ -2,6 +2,10 @@ locals {
   timezone       = "Europe/Bucharest"
   cloudflare_ntp = "time.cloudflare.com"
 
+  # admin-ops: victoria-logs syslog service (metallb pool). Its network policy only lets in known
+  # senders, so a new device's src_address has to be added there too.
+  syslog_server = "10.0.20.21"
+
   # ===============================================================================================
   # Certificate Defaults
   # ===============================================================================================
