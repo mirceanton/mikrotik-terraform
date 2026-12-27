@@ -13,7 +13,7 @@ locals {
 }
 
 terraform {
-  source = "git::https://github.com/mirceanton/terraform-modules-routeros.git//modules/base?ref=v0.4.0"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/base"
 }
 
 inputs = {

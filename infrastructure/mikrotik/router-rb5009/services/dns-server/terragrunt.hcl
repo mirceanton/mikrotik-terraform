@@ -6,7 +6,7 @@ dependencies {
 }
 
 terraform {
-  source = "git::https://github.com/mirceanton/terraform-modules-routeros.git//modules/dns-server?ref=v0.4.0"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/dns-server"
 }
 
 inputs = {

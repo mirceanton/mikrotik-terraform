@@ -57,12 +57,13 @@ I was initially planning to also add some more details about my network, like VL
 │       ├── router-rb5009/  # RB5009 router base configuration
 │       │   └── services/   # Router services (DHCP, DNS, firewall, WireGuard, etc.)
 │       └── switch-hex/     # Hex switch configuration
+├── modules/                # Reusable RouterOS modules (base, firewall, DHCP, etc.)
 ├── root.hcl               # Root Terragrunt configuration (remote state)
 └── README.md              # This file, lol
 ```
 
-> Reusable OpenTofu modules have been extracted into dedicated repositories:
-> [`terraform-modules-routeros`](https://github.com/mirceanton/terraform-modules-routeros),
+> The RouterOS modules live in [`modules`](modules).
+> The other OpenTofu modules are in dedicated repositories:
 > [`terraform-modules-1password`](https://github.com/mirceanton/terraform-modules-1password),
 > [`terraform-modules-cloudflare`](https://github.com/mirceanton/terraform-modules-cloudflare)
 

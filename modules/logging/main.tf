@@ -1,5 +1,4 @@
-# Forwards the device's log to a remote syslog server. Kept in this repo because
-# terraform-modules-routeros has no logging module.
+# Forwards the device's log to a remote syslog server.
 terraform {
   required_version = ">= 1.0"
 

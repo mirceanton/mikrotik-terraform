@@ -31,7 +31,7 @@ locals {
 }
 
 terraform {
-  source = "git::https://github.com/mirceanton/terraform-modules-routeros.git//modules/firewall?ref=v0.4.0"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/firewall"
 }
 
 inputs = {

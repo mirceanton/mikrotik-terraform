@@ -2,3 +2,6 @@
 .terragrunt-cache/
 backend.tf
 .envrc
+
+# Created by validating the modules; the real lock files live next to each terragrunt.hcl
+modules/*/.terraform.lock.hcl
