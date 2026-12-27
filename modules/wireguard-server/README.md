@@ -8,7 +8,7 @@ This module provisions a WireGuard interface along with its associated IP addres
 
 ```hcl
 module "wireguard" {
-  source = "./infrastructure/mikrotik/modules/wireguard-server"
+  source = "./modules/wireguard-server"
 
   name        = "wg0"
   address     = "10.0.0.1/24"

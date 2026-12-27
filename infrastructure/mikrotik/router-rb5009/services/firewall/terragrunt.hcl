@@ -31,7 +31,7 @@ locals {
 }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/firewall"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/firewall"
 }
 
 inputs = {

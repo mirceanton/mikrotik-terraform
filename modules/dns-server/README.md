@@ -6,7 +6,7 @@ Terraform module for configuring the DNS server on a MikroTik RouterOS device. I
 
 ```hcl
 module "dns_server" {
-  source = "./infrastructure/mikrotik/modules/dns-server"
+  source = "./modules/dns-server"
 
   # Upstream resolvers
   upstream_dns = ["1.1.1.1", "1.0.0.1", "8.8.8.8"]

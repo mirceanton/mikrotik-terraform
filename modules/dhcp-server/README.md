@@ -8,7 +8,7 @@ This module creates a complete DHCP server setup including the interface IP addr
 
 ```hcl
 module "dhcp_trusted" {
-  source = "./infrastructure/mikrotik/modules/dhcp-server"
+  source = "./modules/dhcp-server"
 
   interface = "vlan-trusted"
   address   = "192.168.10.1/24"

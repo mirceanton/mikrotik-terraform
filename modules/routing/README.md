@@ -6,7 +6,7 @@ Terraform module for managing routing configurations on a MikroTik RouterOS devi
 
 ```hcl
 module "routing" {
-  source = "./infrastructure/mikrotik/modules/routing"
+  source = "./modules/routing"
 
   static_routes = {
     "default-via-isp" = {

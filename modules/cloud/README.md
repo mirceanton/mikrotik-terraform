@@ -8,7 +8,7 @@ MikroTik IP Cloud provides Dynamic DNS (DDNS), public IP detection, and the opti
 
 ```hcl
 module "cloud" {
-  source = "./infrastructure/mikrotik/modules/cloud"
+  source = "./modules/cloud"
 
   ddns_enabled         = true
   ddns_update_interval = "5m"

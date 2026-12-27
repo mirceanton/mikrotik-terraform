@@ -6,7 +6,7 @@ dependencies {
 }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/pppoe-client"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/pppoe-client"
 }
 
 inputs = {

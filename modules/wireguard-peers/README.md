@@ -8,7 +8,7 @@ This module generates WireGuard key pairs for each peer and creates the correspo
 
 ```hcl
 module "wireguard_peers" {
-  source = "./infrastructure/mikrotik/modules/wireguard-peers"
+  source = "./modules/wireguard-peers"
 
   interface = "wireguard1"
 

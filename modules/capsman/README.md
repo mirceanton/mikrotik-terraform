@@ -17,7 +17,7 @@ CAPsMAN is MikroTik's centralized wireless management system. It allows a single
 
 ```hcl
 module "capsman" {
-  source = "./infrastructure/mikrotik/modules/capsman"
+  source = "./modules/capsman"
 
   country        = "United States"
   upgrade_policy = "suggest-same-version"

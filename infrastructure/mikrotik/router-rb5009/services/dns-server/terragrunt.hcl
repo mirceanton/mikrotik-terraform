@@ -6,7 +6,7 @@ dependencies {
 }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/dns-server"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/dns-server"
 }
 
 inputs = {

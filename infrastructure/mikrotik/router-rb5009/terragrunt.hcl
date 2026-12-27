@@ -9,7 +9,7 @@ locals {
 }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/base"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/base"
 }
 inputs = {
   hostname                 = upper(split("-", basename(get_terragrunt_dir()))[1])

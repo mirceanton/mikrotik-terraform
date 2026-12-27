@@ -6,7 +6,7 @@ A Terraform module for configuring MikroTik (RouterOS) devices with a consistent
 
 ```hcl
 module "mikrotik" {
-  source = "./infrastructure/mikrotik/modules/base"
+  source = "./modules/base"
 
   hostname              = "my-router"
   certificate_common_name = "my-router.local"

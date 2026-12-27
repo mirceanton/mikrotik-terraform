@@ -6,7 +6,7 @@ dependency "wireguard_server" {
 }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/wireguard-peers"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/wireguard-peers"
 }
 
 inputs = {

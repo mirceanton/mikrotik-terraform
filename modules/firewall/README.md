@@ -6,7 +6,7 @@ A Terraform module for managing MikroTik RouterOS firewall configuration, includ
 
 ```hcl
 module "firewall" {
-  source = "./infrastructure/mikrotik/modules/firewall"
+  source = "./modules/firewall"
 
   # --- Interface Lists ---
   interface_lists = {

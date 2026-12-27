@@ -10,7 +10,7 @@ locals {
 }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/capsman"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/capsman"
 }
 
 inputs = {

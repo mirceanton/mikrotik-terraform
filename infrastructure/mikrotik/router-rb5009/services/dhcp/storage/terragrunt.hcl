@@ -3,7 +3,7 @@ include "provider" { path = find_in_parent_folders("provider.hcl") }
 include "dhcp" { path = find_in_parent_folders("dhcp.hcl") }
 
 terraform {
-  source = "${dirname(find_in_parent_folders("globals.hcl"))}/modules/dhcp-server"
+  source = "${dirname(find_in_parent_folders("root.hcl"))}/modules/dhcp-server"
 }
 
 inputs = {

@@ -8,7 +8,7 @@ This module creates and configures a `routeros_interface_pppoe_client` resource,
 
 ```hcl
 module "pppoe_wan" {
-  source = "./infrastructure/mikrotik/modules/pppoe-client"
+  source = "./modules/pppoe-client"
 
   interface         = "ether1"
   name              = "pppoe-wan"
@@ -24,7 +24,7 @@ module "pppoe_wan" {
 
 ```hcl
 module "pppoe_wan" {
-  source = "./infrastructure/mikrotik/modules/pppoe-client"
+  source = "./modules/pppoe-client"
 
   interface         = "ether1"
   name              = "pppoe-wan"
