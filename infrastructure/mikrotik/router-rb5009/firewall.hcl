@@ -3,29 +3,12 @@
 # an `order` only moves the rule.
 # =================================================================================================
 locals {
-  globals = read_terragrunt_config(find_in_parent_folders("globals.hcl")).locals
-  vlan    = { for key, vlan in local.globals.vlans : key => vlan.name }
+  net   = read_terragrunt_config(find_in_parent_folders("network.hcl")).locals
+  hosts = local.net.hosts # every IP comes from network.hcl, by name
+  vlan  = { for key, vlan in local.net.vlans : key => vlan.name }
 
   wan_interface       = read_terragrunt_config("${get_terragrunt_dir()}/wan.hcl").inputs.wan.name
-  wireguard_interface = read_terragrunt_config("${get_terragrunt_dir()}/wireguard.hcl").inputs.wireguard_server.name
-
-  mirkphone_ip     = "172.16.69.11"
-  mirkbook_ip      = "172.16.69.14"
-  kubernetes_gw_ip = "10.0.10.250"
-  mqtt_svc_ip      = "10.0.10.252"
-  minecraft_svc_ip = "10.0.10.253"
-  nas_ip           = "10.255.255.245"
-  pn64_ip          = "10.0.10.10"
-  zimaboard_ip     = "10.0.20.10"
-
-  zigbee_coordinator_ip = "10.0.0.99"
-  bambu_printer_ip      = "192.168.42.181"
-  smart_tv_ip           = "192.168.42.250"
-  gaming_pc_ip          = "192.168.42.201"
-  nas_bmc_ip            = "10.0.0.10"
-  nas_mgmt_ip           = "10.0.0.245"
-  comet_x_ip            = "10.0.0.8"
-  dehumidifier_ip       = "192.168.42.251"
+  wireguard_interface = local.net.wireguard.interface
 }
 
 inputs = {
@@ -33,36 +16,36 @@ inputs = {
     address_lists = {
       "no-internet" = {
         comment   = "Hosts that must not have internet access"
-        addresses = [local.comet_x_ip, local.dehumidifier_ip]
+        addresses = [local.hosts.Management["comet-x"].ip, local.hosts.Untrusted.dehumidifier.ip]
       }
       "wireguard-trusted" = {
         comment   = "Personal WireGuard devices with trusted-level access"
-        addresses = [local.mirkphone_ip, local.mirkbook_ip]
+        addresses = [local.hosts.wg1.mirkphone.ip, local.hosts.wg1.mirkbook.ip]
       }
       "exposed-services" = {
         comment = "Services exposed to other VLANs"
         addresses = [
-          local.kubernetes_gw_ip,
-          local.mqtt_svc_ip,
-          local.minecraft_svc_ip,
-          local.nas_ip
+          local.hosts.Services["kubernetes-gateway"].ip,
+          local.hosts.Services.mqtt.ip,
+          local.hosts.Services.minecraft.ip,
+          local.hosts.Storage.nas.ip
         ]
       }
       "home-assistant-devices" = {
         comment   = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
-        addresses = [local.bambu_printer_ip, local.smart_tv_ip]
+        addresses = [local.hosts.Untrusted["bambu-printer"].ip, local.hosts.Untrusted["smart-tv"].ip]
       }
       "mikrotik-devices" = {
         comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
-        addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
+        addresses = [local.hosts.Management.hex.ip, local.hosts.Management["cap-ax"].ip, local.hosts.Management.crs310.ip]
       }
       "mikrotik-metrics-targets" = {
         comment   = "MikroTik switches/APs scraped by the utils cluster"
-        addresses = ["10.0.0.4", "10.0.0.5"]
+        addresses = [local.hosts.Management.hex.ip, local.hosts.Management["cap-ax"].ip]
       }
       "node-exporter-targets" = {
         comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
-        addresses = ["192.168.42.69", "192.168.42.70"]
+        addresses = [local.hosts.Untrusted["mirkdesk-pi"].ip, local.hosts.Untrusted["livingroom-pi"].ip]
       }
     }
 
@@ -256,7 +239,7 @@ inputs = {
         protocol     = "tcp"
         dst_port     = "443"
         in_interface = local.vlan.Services
-        src_address  = local.pn64_ip
+        src_address  = local.hosts.Services.pn64.ip
         order        = 1120
       }
 
@@ -267,7 +250,7 @@ inputs = {
         protocol     = "tcp"
         dst_port     = "443"
         in_interface = local.vlan.Utils
-        src_address  = local.zimaboard_ip
+        src_address  = local.hosts.Utils.zimaboard.ip
         order        = 1121
       }
 
@@ -278,7 +261,7 @@ inputs = {
         protocol     = "tcp"
         dst_port     = "8729"
         in_interface = local.vlan.Utils
-        src_address  = local.zimaboard_ip
+        src_address  = local.hosts.Utils.zimaboard.ip
         order        = 1122
       }
 
@@ -343,7 +326,7 @@ inputs = {
         dst_port          = "2049"
         in_interface_list = "NFS_CLIENTS"
         out_interface     = local.vlan.Storage
-        dst_address       = local.nas_ip
+        dst_address       = local.hosts.Storage.nas.ip
         order             = 1404
       }
       "allow-PN64-to-nas-https" = {
@@ -352,9 +335,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "443"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Storage
-        dst_address   = local.nas_ip
+        dst_address   = local.hosts.Storage.nas.ip
         order         = 1405
       }
       "allow-PN64-to-zigbee-coordinator" = {
@@ -364,9 +347,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "6638"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Management
-        dst_address   = local.zigbee_coordinator_ip
+        dst_address   = local.hosts.Management["sonoff-dongle-max"].ip
         order         = 1406
       }
       "allow-PN64-to-zigbee-coordinator-icmp" = {
@@ -375,9 +358,9 @@ inputs = {
         action        = "accept"
         protocol      = "icmp"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Management
-        dst_address   = local.zigbee_coordinator_ip
+        dst_address   = local.hosts.Management["sonoff-dongle-max"].ip
         order         = 1407
       }
       "allow-PN64-to-home-assistant-devices" = {
@@ -386,7 +369,7 @@ inputs = {
         action           = "accept"
         protocol         = "tcp"
         in_interface     = local.vlan.Services
-        src_address      = local.pn64_ip
+        src_address      = local.hosts.Services.pn64.ip
         out_interface    = local.vlan.Untrusted
         dst_address_list = "home-assistant-devices"
         order            = 1408
@@ -399,9 +382,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "8080,9100,9633"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Storage
-        dst_address   = local.nas_ip
+        dst_address   = local.hosts.Storage.nas.ip
         order         = 1409
       }
       "allow-PN64-to-gaming-pc-ssh" = {
@@ -411,9 +394,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "22"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Untrusted
-        dst_address   = local.gaming_pc_ip
+        dst_address   = local.hosts.Untrusted["gaming-pc"].ip
         order         = 1410
       }
       "allow-PN64-to-gaming-pc-strata" = {
@@ -423,9 +406,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "8080-8084"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Untrusted
-        dst_address   = local.gaming_pc_ip
+        dst_address   = local.hosts.Untrusted["gaming-pc"].ip
         order         = 1424
       }
       "allow-PN64-to-node-exporters" = {
@@ -435,7 +418,7 @@ inputs = {
         protocol         = "tcp"
         dst_port         = "9100"
         in_interface     = local.vlan.Services
-        src_address      = local.pn64_ip
+        src_address      = local.hosts.Services.pn64.ip
         dst_address_list = "node-exporter-targets"
         order            = 1411
       }
@@ -446,7 +429,7 @@ inputs = {
         protocol         = "tcp"
         dst_port         = "443"
         in_interface     = local.vlan.Services
-        src_address      = local.pn64_ip
+        src_address      = local.hosts.Services.pn64.ip
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-devices"
         order            = 1413
@@ -458,9 +441,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "443"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Management
-        dst_address   = local.nas_mgmt_ip
+        dst_address   = local.hosts.Management.nas.ip
         order         = 1414
       }
       "allow-zimaboard-to-mikrotik-api" = {
@@ -470,7 +453,7 @@ inputs = {
         protocol         = "tcp"
         dst_port         = "443"
         in_interface     = local.vlan.Utils
-        src_address      = local.zimaboard_ip
+        src_address      = local.hosts.Utils.zimaboard.ip
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-devices"
         order            = 1415
@@ -482,9 +465,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "443"
         in_interface  = local.vlan.Utils
-        src_address   = local.zimaboard_ip
+        src_address   = local.hosts.Utils.zimaboard.ip
         out_interface = local.vlan.Management
-        dst_address   = local.nas_mgmt_ip
+        dst_address   = local.hosts.Management.nas.ip
         order         = 1416
       }
       "allow-zimaboard-to-nas-metrics" = {
@@ -494,9 +477,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "8080,9100,9633"
         in_interface  = local.vlan.Utils
-        src_address   = local.zimaboard_ip
+        src_address   = local.hosts.Utils.zimaboard.ip
         out_interface = local.vlan.Storage
-        dst_address   = local.nas_ip
+        dst_address   = local.hosts.Storage.nas.ip
         order         = 1419
       }
       "allow-zimaboard-to-nas-bmc-ipmi" = {
@@ -506,9 +489,9 @@ inputs = {
         protocol      = "udp"
         dst_port      = "623"
         in_interface  = local.vlan.Utils
-        src_address   = local.zimaboard_ip
+        src_address   = local.hosts.Utils.zimaboard.ip
         out_interface = local.vlan.Management
-        dst_address   = local.nas_bmc_ip
+        dst_address   = local.hosts.Management["bmc-nas"].ip
         order         = 1421
       }
       "allow-zimaboard-to-livingroom-pi-metrics" = {
@@ -518,9 +501,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "9100"
         in_interface  = local.vlan.Utils
-        src_address   = local.zimaboard_ip
+        src_address   = local.hosts.Utils.zimaboard.ip
         out_interface = local.vlan.Untrusted
-        dst_address   = "192.168.42.70"
+        dst_address   = local.hosts.Untrusted["livingroom-pi"].ip
         order         = 1422
       }
       "allow-zimaboard-to-mikrotik-metrics" = {
@@ -530,7 +513,7 @@ inputs = {
         protocol         = "tcp"
         dst_port         = "8729"
         in_interface     = local.vlan.Utils
-        src_address      = local.zimaboard_ip
+        src_address      = local.hosts.Utils.zimaboard.ip
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-metrics-targets"
         order            = 1420
@@ -542,9 +525,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "443"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Utils
-        dst_address   = "10.0.20.18"
+        dst_address   = local.hosts.Utils["onepassword-connect"].ip
         order         = 1417
       }
       "allow-PN64-to-utils-keycloak" = {
@@ -554,9 +537,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "443"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Utils
-        dst_address   = "10.0.20.20"
+        dst_address   = local.hosts.Utils["keycloak-gateway"].ip
         order         = 1423
       }
       "allow-PN64-to-utils-registry" = {
@@ -566,9 +549,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "443"
         in_interface  = local.vlan.Services
-        src_address   = local.pn64_ip
+        src_address   = local.hosts.Services.pn64.ip
         out_interface = local.vlan.Utils
-        dst_address   = "10.0.20.19"
+        dst_address   = local.hosts.Utils["registry-gateway"].ip
         order         = 1418
       }
       "allow-NAS-to-utils-syslog" = {
@@ -578,9 +561,9 @@ inputs = {
         protocol      = "tcp"
         dst_port      = "514"
         in_interface  = local.vlan.Storage
-        src_address   = local.nas_ip
+        src_address   = local.hosts.Storage.nas.ip
         out_interface = local.vlan.Utils
-        dst_address   = "10.0.20.21"
+        dst_address   = local.hosts.Utils["victoria-logs"].ip
         order         = 1425
       }
       "allow-PN64-icmp-to-LAN" = {
@@ -589,7 +572,7 @@ inputs = {
         action             = "accept"
         protocol           = "icmp"
         in_interface       = local.vlan.Services
-        src_address        = local.pn64_ip
+        src_address        = local.hosts.Services.pn64.ip
         out_interface_list = "LAN"
         order              = 1412
       }
@@ -597,7 +580,7 @@ inputs = {
         chain              = "forward"
         action             = "accept"
         in_interface       = local.vlan.Storage
-        src_address        = local.nas_ip
+        src_address        = local.hosts.Storage.nas.ip
         out_interface_list = "WAN"
         order              = 1403
       }

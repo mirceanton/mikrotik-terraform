@@ -52,7 +52,8 @@ I was initially planning to also add some more details about my network, like VL
 │   │   ├── primary/        # Primary zone (mirceanton.com)
 │   │   └── secondary/      # Secondary zone
 │   └── mikrotik/           # MikroTik device configurations
-│       ├── globals.hcl     # Shared global variables (VLANs, DNS, users, etc.)
+│       ├── network.hcl     # Every IP, subnet and MAC: VLANs, hosts, WireGuard peers
+│       ├── globals.hcl     # Shared global variables (users, IP services, etc.)
 │       ├── device.hcl      # Provider and base module inputs shared by every device
 │       ├── router-rb5009/  # Router: router module, one file of values per area (DHCP, firewall, etc.)
 │       ├── switch-crs310/  # Rack switch: base module + port map

@@ -14,6 +14,7 @@ include "wireguard" { path = "./wireguard.hcl" }
 
 locals {
   globals = read_terragrunt_config(find_in_parent_folders("globals.hcl")).locals
+  net     = read_terragrunt_config(find_in_parent_folders("network.hcl")).locals
 }
 
 # The double slash makes Terragrunt copy all of modules/, as `router` uses `base`
@@ -42,7 +43,7 @@ inputs = {
       external-dns-utils = {
         group              = "external-dns"
         comment            = "External DNS user for the utils cluster"
-        address            = "10.0.20.10/32"
+        address            = join(",", [for ip in local.net.tagged["utils-cluster"] : "${ip}/32"])
         inactivity_policy  = "logout"
         inactivity_timeout = "00:02:00"
       }

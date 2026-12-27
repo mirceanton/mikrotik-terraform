@@ -1,19 +1,19 @@
 locals {
+  net = read_terragrunt_config("${get_terragrunt_dir()}/network.hcl").locals # sits next to this file
+
   timezone       = "Europe/Bucharest"
   cloudflare_ntp = "time.cloudflare.com"
 
-  # admin-ops: victoria-logs syslog service (metallb pool). Its network policy only lets in known
-  # senders, so a new device's src_address has to be added there too.
-  syslog_server = "10.0.20.21"
+  syslog_server = local.net.hosts.Utils["victoria-logs"].ip
 
   # ===============================================================================================
   # Devices (unit directory name -> management address)
   # ===============================================================================================
   devices = {
-    router-rb5009 = "10.0.0.1"
-    switch-hex    = "10.0.0.4"
-    ap-capxl      = "10.0.0.5"
-    switch-crs310 = "10.0.0.6"
+    router-rb5009 = local.net.router.Management
+    switch-hex    = local.net.hosts.Management.hex.ip
+    ap-capxl      = local.net.hosts.Management["cap-ax"].ip
+    switch-crs310 = local.net.hosts.Management.crs310.ip
   }
 
   # ===============================================================================================
@@ -43,7 +43,7 @@ locals {
     mcp-readonly = {
       group              = "mcp-readonly"
       comment            = "Read-only user for the MikroTik MCP"
-      address            = "10.0.0.0/24"
+      address            = local.net.vlans.Management.cidr
       inactivity_policy  = "logout"
       inactivity_timeout = "00:05:00"
     }
@@ -73,16 +73,6 @@ locals {
   # =============================================================================================== 
   all_vlans                = keys(local.vlans)
   all_but_management_vlans = [for name, vlan in local.vlans : vlan.name if name != "Management"]
-  vlans = {
-    Trusted   = { name = "Trusted", vlan_id = 1969 }
-    Untrusted = { name = "Untrusted", vlan_id = 1942 }
-
-    DMZ   = { name = "DMZ", vlan_id = 1730 } # Public Cluster
-    Guest = { name = "Guest", vlan_id = 1742 }
-
-    Management = { name = "Management", vlan_id = 1000 }
-    Services   = { name = "Services", vlan_id = 1010 } # HomeOps Cluster
-    Utils      = { name = "Utils", vlan_id = 1020 }    # Utils Cluster
-    Storage    = { name = "Storage", vlan_id = 1255 }  # NAS
-  }
+  # Defined in network.hcl, reduced to what the base module takes
+  vlans = { for key, vlan in local.net.vlans : key => { name = vlan.name, vlan_id = vlan.vlan_id } }
 }
