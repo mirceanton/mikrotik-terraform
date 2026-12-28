@@ -42,8 +42,8 @@ locals {
     mircea  = { group = "full", comment = "me, lol", inactivity_policy = "logout", inactivity_timeout = "00:05:00" }
     mcp-readonly = {
       group              = "mcp-readonly"
-      comment            = "Read-only user for the MikroTik MCP"
-      address            = "10.0.0.0/24"
+      comment            = "Read-only user for the MikroTik MCP on the utils cluster"
+      address            = "10.0.20.10/32"
       inactivity_policy  = "logout"
       inactivity_timeout = "00:05:00"
     }
