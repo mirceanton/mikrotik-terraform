@@ -13,8 +13,8 @@ inputs = {
   #? Only the logins the home cluster's ExternalSecrets read, under the item names they already use.
   secrets = merge(
     { for user, pass in dependency.router-rb5009.outputs.user_passwords : "RB5009 - external-dns" => { category = "login", username = user, password = pass } if user == "external-dns-home" },
-    { for user, pass in dependency.router-rb5009.outputs.user_passwords : "RB5009 - ${user}" => { category = "login", username = user, password = pass } if contains(["metrics", "mcp-readonly"], user) },
-    { for user, pass in dependency.switch-hex.outputs.user_passwords : "HEX - ${user}" => { category = "login", username = user, password = pass } if contains(["metrics", "mcp-readonly"], user) },
-    { for user, pass in dependency.ap-capxl.outputs.user_passwords : "CAPXL - ${user}" => { category = "login", username = user, password = pass } if contains(["metrics", "mcp-readonly"], user) },
+    { for user, pass in dependency.router-rb5009.outputs.user_passwords : "RB5009 - ${user}" => { category = "login", username = user, password = pass } if user == "metrics" },
+    { for user, pass in dependency.switch-hex.outputs.user_passwords : "HEX - ${user}" => { category = "login", username = user, password = pass } if user == "metrics" },
+    { for user, pass in dependency.ap-capxl.outputs.user_passwords : "CAPXL - ${user}" => { category = "login", username = user, password = pass } if user == "metrics" },
   )
 }
