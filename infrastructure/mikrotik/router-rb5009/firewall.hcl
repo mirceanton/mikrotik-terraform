@@ -54,12 +54,12 @@ inputs = {
         addresses = [local.bambu_printer_ip, local.smart_tv_ip]
       }
       "mikrotik-devices" = {
-        comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
+        comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API) and read by the MikroTik MCP (SSH)"
         addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
       }
       "mikrotik-metrics-targets" = {
         comment   = "MikroTik switches/APs scraped by the utils cluster"
-        addresses = ["10.0.0.4", "10.0.0.5"]
+        addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
       }
       "node-exporter-targets" = {
         comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
@@ -281,6 +281,17 @@ inputs = {
         in_interface = local.vlan.Utils
         src_address  = local.zimaboard_ip
         order        = 1122
+      }
+
+      "allow-zimaboard-to-router-ssh" = {
+        comment      = "MikroTik MCP (read-only) on utils -> router SSH"
+        chain        = "input"
+        action       = "accept"
+        protocol     = "tcp"
+        dst_port     = "22"
+        in_interface = local.vlan.Utils
+        src_address  = local.zimaboard_ip
+        order        = 1123
       }
 
       "allow-WG-TRUSTED-input" = {
@@ -535,6 +546,18 @@ inputs = {
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-metrics-targets"
         order            = 1420
+      }
+      "allow-zimaboard-to-mikrotik-ssh" = {
+        comment          = "MikroTik MCP (read-only) on utils -> switches and AP SSH"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "22"
+        in_interface     = local.vlan.Utils
+        src_address      = local.zimaboard_ip
+        out_interface    = local.vlan.Management
+        dst_address_list = "mikrotik-devices"
+        order            = 1428
       }
       "allow-PN64-to-utils-connect" = {
         comment       = "external-secrets on the home cluster -> 1Password Connect on the utils cluster"

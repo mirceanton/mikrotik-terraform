@@ -44,7 +44,7 @@ I was initially planning to also add some more details about my network, like VL
 ├── docs/img                # Network Diagram(s)
 ├── infrastructure/         # Terragrunt configurations
 │   ├── 1password/          # 1Password secret injection
-│   │   ├── kubernetes-utils/ # Router login for the utils cluster's external-dns (kubernetes-utils-mikrotik)
+│   │   ├── kubernetes-utils-mikrotik/ # Logins the utils cluster reads
 │   │   ├── kubernetes-home-ops-mikrotik/ # Logins the home cluster reads
 │   │   ├── mikrotik-users/ # RouterOS user credentials
 │   │   └── mikrotik-wireguard-keys/ # WireGuard key pairs
