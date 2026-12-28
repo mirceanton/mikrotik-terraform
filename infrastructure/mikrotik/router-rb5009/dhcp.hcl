@@ -25,12 +25,6 @@ inputs = {
         "10.0.0.8"  = { name = "comet-x", mac = "94:83:C4:F4:74:EC" }
         "10.0.0.10" = { name = "bmc-nas", mac = "3C:EC:EF:39:1B:70" }
 
-        "10.0.0.15" = { name = "home-ops", mac = "74:56:3c:9e:bf:1a" }
-
-        # Proxmox Cluster
-        "10.0.0.22" = { name = "pve02", mac = "74:56:3c:99:5b:ce" }
-        "10.0.0.23" = { name = "pve03", mac = "74:56:3c:b2:e5:a8" }
-
         # Other Devices
         "10.0.0.99"  = { name = "sonoff-dongle-max", mac = "94:54:C5:27:FC:DB" }
         "10.0.0.245" = { name = "nas", mac = "3C:EC:EF:20:BE:42" }
@@ -45,7 +39,6 @@ inputs = {
 
       static_leases = {
         "10.0.10.10" = { name = "pn64", mac = "08:BF:B8:69:9D:C8" }
-        "10.0.10.15" = { name = "home-ops", mac = "F4:52:14:87:14:90" }
       }
     }
 
@@ -68,13 +61,6 @@ inputs = {
       domain    = "stor.h.mirceanton.com"
 
       static_leases = {
-        "10.255.255.15" = { name = "home-ops", mac = "f4:52:14:87:14:90" }
-
-        # Proxmox Cluster
-        "10.255.255.22" = { name = "pve02", mac = "00:07:43:32:f4:b0" }
-        "10.255.255.23" = { name = "pve03", mac = "00:07:43:32:f4:70" }
-
-        # Other Devices
         "10.255.255.245" = { name = "nas", mac = "24:2F:D0:7F:FA:1F" }
       }
     }
@@ -85,9 +71,8 @@ inputs = {
       domain    = "trst.h.mirceanton.com"
 
       static_leases = {
-        "192.168.69.68"  = { name = "bomkputer", mac = "24:4B:FE:52:D0:65" }
-        "192.168.69.69"  = { name = "mirkbook-dock", mac = "00:E0:4C:70:B2:8C" }
-        "192.168.69.245" = { name = "nas", mac = "BC:24:11:07:54:9A" }
+        "192.168.69.68" = { name = "bomkputer", mac = "24:4B:FE:52:D0:65" }
+        "192.168.69.69" = { name = "mirkbook-dock", mac = "00:E0:4C:70:B2:8C" }
       }
     }
 
@@ -97,7 +82,6 @@ inputs = {
       domain    = "utrst.h.mirceanton.com"
 
       static_leases = {
-        "192.168.42.69"  = { name = "mirkdesk-pi", mac = "E4:5F:01:03:61:34" }
         "192.168.42.70"  = { name = "livingroom-pi", mac = "DC:A6:32:37:D3:DC" }
         "192.168.42.180" = { name = "bomkprinter", mac = "58:05:D9:3C:0A:C1" }
         "192.168.42.181" = { name = "bambu-printer", mac = "9C:04:B6:2C:E8:F6" }

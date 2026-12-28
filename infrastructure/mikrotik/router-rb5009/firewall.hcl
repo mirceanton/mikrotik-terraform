@@ -63,7 +63,7 @@ inputs = {
       }
       "node-exporter-targets" = {
         comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
-        addresses = ["192.168.42.69", "192.168.42.70"]
+        addresses = ["192.168.42.70"]
       }
     }
 
