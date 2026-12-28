@@ -6,6 +6,7 @@ remote_state {
     if_exists = "overwrite_terragrunt"
   }
 
+  #? The state is not locked, so never apply by hand while gruntled applies.
   config = {
     endpoints = {
       s3 = "https://s3.eu-central-003.backblazeb2.com"
