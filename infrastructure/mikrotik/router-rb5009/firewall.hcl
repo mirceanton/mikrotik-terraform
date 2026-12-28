@@ -15,6 +15,7 @@ locals {
   mqtt_svc_ip      = "10.0.10.252"
   minecraft_svc_ip = "10.0.10.253"
   nas_ip           = "10.255.255.245"
+  nas_ui_ip        = "10.255.255.244"
   pn64_ip          = "10.0.10.10"
   zimaboard_ip     = "10.0.20.10"
   garage_svc_ip    = "10.0.20.22"
@@ -498,6 +499,18 @@ inputs = {
         out_interface = local.vlan.Management
         dst_address   = local.nas_mgmt_ip
         order         = 1416
+      }
+      "allow-zimaboard-to-nas-ui" = {
+        comment       = "Utils cluster (truenas-terraform, TrueNAS MCP) -> TrueNAS API on its Storage address"
+        chain         = "forward"
+        action        = "accept"
+        protocol      = "tcp"
+        dst_port      = "443"
+        in_interface  = local.vlan.Utils
+        src_address   = local.zimaboard_ip
+        out_interface = local.vlan.Storage
+        dst_address   = local.nas_ui_ip
+        order         = 1429
       }
       "allow-zimaboard-to-nas-metrics" = {
         comment       = "Prometheus on utils -> TrueNAS exporters"
