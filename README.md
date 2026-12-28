@@ -30,6 +30,7 @@ This project provides automated deployment and management for the following devi
 
 - **RB5009 router** -> main router + firewall + CAPSMAN server
 - **cAP AX Access Point** -> provisioned via CAPSMAN
+- **CRS310 switch** -> Rack Switch
 - **Hex switch** -> Living Room Switch (no AP functionality used here)
 
 I was initially planning to also add some more details about my network, like VLAN setup and wireless networks and whatnot, but then I realised I can't really be bothered to also update those whenever I change something, so if you're curious, feel free to look at the code!
@@ -38,8 +39,7 @@ I was initially planning to also add some more details about my network, like VL
 
 ```bash
 ├── .github/                # Various repo configuration/metadata files
-│   ├── actions/            # Custom GitHub actions...
-│   │   └── load-secrets/   # ...loads secrets from 1Pass as env vars
+│   ├── scripts/            # Renders the plan/apply summaries posted by CI
 │   └── workflows/          # GitHub workflow configurations and automation
 ├── docs/img                # Network Diagram(s)
 ├── infrastructure/         # Terragrunt configurations
