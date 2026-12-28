@@ -30,6 +30,7 @@ This project provides automated deployment and management for the following devi
 
 - **RB5009 router** -> main router + firewall + CAPSMAN server
 - **cAP AX Access Point** -> provisioned via CAPSMAN
+- **CRS310 switch** -> Rack Switch
 - **Hex switch** -> Living Room Switch (no AP functionality used here)
 
 I was initially planning to also add some more details about my network, like VLAN setup and wireless networks and whatnot, but then I realised I can't really be bothered to also update those whenever I change something, so if you're curious, feel free to look at the code!
@@ -42,7 +43,7 @@ I was initially planning to also add some more details about my network, like VL
 ├── docs/img                # Network Diagram(s)
 ├── infrastructure/         # Terragrunt configurations
 │   ├── 1password/          # 1Password secret injection
-│   │   ├── kubernetes-utils-mikrotik/ # Router login for the utils cluster's external-dns
+│   │   ├── kubernetes-utils-mikrotik/ # Logins the utils cluster reads
 │   │   ├── kubernetes-home-ops-mikrotik/ # Logins the home cluster reads
 │   │   ├── mikrotik-users/ # RouterOS user credentials
 │   │   └── mikrotik-wireguard-keys/ # WireGuard key pairs

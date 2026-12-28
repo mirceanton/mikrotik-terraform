@@ -15,6 +15,7 @@ locals {
   mqtt_svc_ip      = "10.0.10.252"
   minecraft_svc_ip = "10.0.10.253"
   nas_ip           = "10.255.255.245"
+  nas_ui_ip        = "10.255.255.244"
   pn64_ip          = "10.0.10.10"
   zimaboard_ip     = "10.0.20.10"
   garage_svc_ip    = "10.0.20.22"
@@ -54,16 +55,16 @@ inputs = {
         addresses = [local.bambu_printer_ip, local.smart_tv_ip]
       }
       "mikrotik-devices" = {
-        comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API)"
+        comment   = "MikroTik switches/APs managed by Terragrunt CD (REST API) and read by the MikroTik MCP (SSH)"
         addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
       }
       "mikrotik-metrics-targets" = {
         comment   = "MikroTik switches/APs scraped by the utils cluster"
-        addresses = ["10.0.0.4", "10.0.0.5"]
+        addresses = ["10.0.0.4", "10.0.0.5", "10.0.0.6"]
       }
       "node-exporter-targets" = {
         comment   = "Hosts outside the cluster whose node-exporter (9100) the home cluster scrapes"
-        addresses = ["192.168.42.69", "192.168.42.70"]
+        addresses = ["192.168.42.70"]
       }
     }
 
@@ -283,6 +284,17 @@ inputs = {
         order        = 1122
       }
 
+      "allow-zimaboard-to-router-ssh" = {
+        comment      = "MikroTik MCP (read-only) on utils -> router SSH"
+        chain        = "input"
+        action       = "accept"
+        protocol     = "tcp"
+        dst_port     = "22"
+        in_interface = local.vlan.Utils
+        src_address  = local.zimaboard_ip
+        order        = 1123
+      }
+
       "allow-WG-TRUSTED-input" = {
         chain            = "input"
         action           = "accept"
@@ -488,6 +500,18 @@ inputs = {
         dst_address   = local.nas_mgmt_ip
         order         = 1416
       }
+      "allow-zimaboard-to-nas-ui" = {
+        comment       = "Utils cluster (truenas-terraform, TrueNAS MCP) -> TrueNAS API on its Storage address"
+        chain         = "forward"
+        action        = "accept"
+        protocol      = "tcp"
+        dst_port      = "443"
+        in_interface  = local.vlan.Utils
+        src_address   = local.zimaboard_ip
+        out_interface = local.vlan.Storage
+        dst_address   = local.nas_ui_ip
+        order         = 1429
+      }
       "allow-zimaboard-to-nas-metrics" = {
         comment       = "Prometheus on utils -> TrueNAS exporters"
         chain         = "forward"
@@ -535,6 +559,18 @@ inputs = {
         out_interface    = local.vlan.Management
         dst_address_list = "mikrotik-metrics-targets"
         order            = 1420
+      }
+      "allow-zimaboard-to-mikrotik-ssh" = {
+        comment          = "MikroTik MCP (read-only) on utils -> switches and AP SSH"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "22"
+        in_interface     = local.vlan.Utils
+        src_address      = local.zimaboard_ip
+        out_interface    = local.vlan.Management
+        dst_address_list = "mikrotik-devices"
+        order            = 1428
       }
       "allow-PN64-to-utils-connect" = {
         comment       = "external-secrets on the home cluster -> 1Password Connect on the utils cluster"
