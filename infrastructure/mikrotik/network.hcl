@@ -98,6 +98,7 @@ locals {
       onepassword-connect = { ip = "10.0.20.18" }
       registry-gateway    = { ip = "10.0.20.19" }
       keycloak-gateway    = { ip = "10.0.20.20" }
+      garage-gateway      = { ip = "10.0.20.22" }
 
       # Syslog server. Its network policy (admin-ops) only lets in known senders, so a new device's
       # address has to be added there too.

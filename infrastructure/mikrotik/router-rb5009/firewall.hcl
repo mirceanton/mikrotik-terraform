@@ -590,6 +590,30 @@ inputs = {
         dst_address   = local.hosts.Utils["victoria-logs"].ip
         order         = 1425
       }
+      "allow-utils-cluster-to-nas-iscsi" = {
+        comment          = "Garage volumes of the utils cluster, over iSCSI"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "3260"
+        in_interface     = local.vlan.Utils
+        src_address_list = "utils-cluster"
+        out_interface    = local.vlan.Storage
+        dst_address      = local.hosts.Storage.nas.ip
+        order            = 1426
+      }
+      "allow-home-cluster-to-utils-garage" = {
+        comment          = "Home cluster backups -> dedicated Garage gateway on the utils cluster"
+        chain            = "forward"
+        action           = "accept"
+        protocol         = "tcp"
+        dst_port         = "443"
+        in_interface     = local.vlan.Services
+        src_address_list = "home-cluster"
+        out_interface    = local.vlan.Utils
+        dst_address      = local.hosts.Utils["garage-gateway"].ip
+        order            = 1427
+      }
       "allow-mikrotik-devices-to-utils-syslog" = {
         comment          = "Switches and AP -> syslog (victoria-logs) on the utils cluster"
         chain            = "forward"
@@ -600,7 +624,7 @@ inputs = {
         src_address_list = "mikrotik-devices"
         out_interface    = local.vlan.Utils
         dst_address      = local.hosts.Utils["victoria-logs"].ip
-        order            = 1426
+        order            = 1428
       }
       "allow-home-cluster-icmp-to-LAN" = {
         comment            = "blackbox ping probes from the home cluster"
