@@ -165,6 +165,145 @@ variable "static_routes" {
   description = "Map of static routes. `gateway` is an IP address or an interface name."
 }
 
+variable "inventory" {
+  type = object({
+    hosts = map(map(object({
+      ip   = string
+      tags = optional(list(string), [])
+    })))
+    tags = optional(map(string), {})
+  })
+  default     = { hosts = {} }
+  description = "The hosts on the network, keyed by the interface they sit behind (a VLAN, or the WireGuard interface) and then by name. `tags` describes every tag in use; each one becomes an address list."
+
+  validation {
+    condition     = length(setsubtract(flatten([for hosts in values(var.inventory.hosts) : values(hosts)[*].tags]), keys(var.inventory.tags))) == 0
+    error_message = "These tags are used by a host but not described in `tags`: ${join(", ", setsubtract(flatten([for hosts in values(var.inventory.hosts) : values(hosts)[*].tags]), keys(var.inventory.tags)))}."
+  }
+}
+
+variable "flows" {
+  type = map(object({
+    inbound = optional(map(object({
+      from = list(string)
+      to   = string
+      allow = object({
+        tcp  = optional(list(string), [])
+        udp  = optional(list(string), [])
+        icmp = optional(bool, false)
+        any  = optional(bool, false)
+      })
+      why = string
+    })), {})
+    outbound = optional(map(object({
+      from = optional(string, "")
+      to   = string
+      allow = object({
+        tcp  = optional(list(string), [])
+        udp  = optional(list(string), [])
+        icmp = optional(bool, false)
+        any  = optional(bool, false)
+      })
+      why = string
+    })), {})
+  }))
+  default     = {}
+  description = <<-EOT
+    What may enter and leave each network, keyed by network and then by a name for the flow.
+
+    `inbound` is what others may reach on the network. `from` lists sources: a host ("<network>/<name>"),
+    a tag, a whole network, "internet", or a name from `firewall.address_lists`. `to` is a host or tag
+    on this network.
+
+    `outbound` is what the network may reach that isn't another network: `to` is "internet", "router"
+    or a name from `firewall.address_lists`. `from` narrows it to one host or tag on this network.
+    Traffic to another network is an inbound flow there, so every flow has exactly one place.
+
+    `allow` lists ports or port ranges per protocol, or ["any"]; `any = true` allows everything. Flows
+    can't override a drop from `firewall.filter_rules`.
+  EOT
+
+  validation {
+    condition = length(var.flows) == 0 || length(distinct(concat(["internet", "router"], keys(var.inventory.hosts), keys(var.inventory.tags), keys(var.firewall.address_lists)))) == (
+      2 + length(var.inventory.hosts) + length(var.inventory.tags) + length(var.firewall.address_lists)
+    )
+    error_message = "Networks, tags and address lists share one namespace, together with \"internet\" and \"router\", so each name can only be used once."
+  }
+
+  validation {
+    condition     = length(setsubtract(keys(var.flows), keys(var.inventory.hosts))) == 0
+    error_message = "Flows are grouped by network, and these aren't in the inventory: ${join(", ", setsubtract(keys(var.flows), keys(var.inventory.hosts)))}."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for network, flows in var.flows : [
+        for flow in values(flows.inbound) : length(flow.from) > 0 && alltrue([
+          # Traffic within a network doesn't pass the router, so a source has to be somewhere else
+          for source in flow.from : length(try(local.flow_sources[source], [])) > 0 && !contains(try(local.flow_sources[source][*].interface, []), network)
+        ])
+      ]
+    ]))
+    error_message = "Each inbound flow needs at least one source, and each has to be a host (\"<network>/<name>\"), a tag in use, a network, \"internet\" or an address list, outside the network the flow is for."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for network, flows in var.flows : [
+        for flow in values(flows.inbound) : flow.to != "" && can(local.flow_members[network][flow.to])
+      ]
+    ]))
+    error_message = "The destination of an inbound flow has to be a host or a tag on the network the flow is for."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for network, flows in var.flows : [
+        for flow in values(flows.outbound) : can(local.flow_members[network][flow.from])
+      ]
+    ]))
+    error_message = "The source of an outbound flow has to be a host or a tag on the network the flow is for, or left out for all of it."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for flows in values(var.flows) : [for flow in values(flows.outbound) : can(local.flow_exits[flow.to])]
+    ]))
+    error_message = "An outbound flow goes to \"internet\", \"router\" or an address list. What may reach another network is an inbound flow of that network."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for flows in values(var.flows) : [
+        for allow in concat(values(flows.inbound)[*].allow, values(flows.outbound)[*].allow) :
+        allow.any != (allow.icmp || length(concat(allow.tcp, allow.udp)) > 0)
+      ]
+    ]))
+    error_message = "Each flow has to allow something: either `any = true`, or some of `tcp`, `udp` and `icmp`."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for flows in values(var.flows) : [
+        for allow in concat(values(flows.inbound)[*].allow, values(flows.outbound)[*].allow) : [
+          for ports in [allow.tcp, allow.udp] :
+          ports == tolist(["any"]) || alltrue([for port in ports : can(regex("^[0-9]+(-[0-9]+)?$", port))])
+        ]
+      ]
+    ]))
+    error_message = "Ports have to be numbers or ranges like \"8080-8084\", or [\"any\"] alone."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for flows in values(var.flows) : [
+        for why in concat(values(flows.inbound)[*].why, values(flows.outbound)[*].why) : trimspace(why) != ""
+      ]
+    ]))
+    error_message = "Each flow has to say why it exists."
+  }
+}
+
 variable "firewall" {
   type = object({
     address_lists = optional(map(object({
@@ -221,7 +360,7 @@ variable "firewall" {
     })), {})
   })
   default     = {}
-  description = "Firewall config, keyed by list or rule name. Rules are evaluated by `order`, lowest first. `comment` defaults to the rule's name."
+  description = "Firewall config, keyed by list or rule name. Rules are evaluated by `order`, lowest first. `comment` defaults to the rule's name. Traffic that is simply allowed belongs in `flows`."
 
   validation {
     condition     = alltrue([for r in values(var.firewall.nat_rules) : contains(["srcnat", "dstnat"], r.chain)])
@@ -233,8 +372,42 @@ variable "firewall" {
     error_message = "Filter rule chain must be one of: input, forward, output."
   }
 
+  # Rules are sorted by a four-digit number
   validation {
-    condition     = alltrue([for order in concat(values(var.firewall.nat_rules)[*].order, values(var.firewall.filter_rules)[*].order) : order >= 0])
-    error_message = "Rule order must be a non-negative number."
+    condition     = alltrue([for order in concat(values(var.firewall.nat_rules)[*].order, values(var.firewall.filter_rules)[*].order) : order >= 0 && order <= 9999 && floor(order) == order])
+    error_message = "Rule order must be a whole number from 0 to 9999."
+  }
+
+  validation {
+    condition = alltrue([
+      for rules in [values(var.firewall.nat_rules)[*], values(var.firewall.filter_rules)[*]] :
+      length(distinct([for rule in rules : "${rule.chain}/${rule.order}"])) == length(rules)
+    ])
+    error_message = "Two rules in the same chain can't have the same order."
+  }
+
+  # A drop placed after the flows would not stop them, and nothing after the final drop is ever reached
+  validation {
+    condition = alltrue([
+      for chain in ["input", "forward", "output"] :
+      length([for rule in values(var.firewall.filter_rules) : rule if rule.chain == chain && rule.order >= local.flow_order]) <= 1
+    ]) && alltrue([for rule in values(var.firewall.filter_rules) : rule.order < local.flow_order || (rule.order > local.flow_order && rule.action == "drop")])
+    error_message = "Filter rules need an order below ${local.flow_order}, where the flows are. Only the final drop of each chain goes above it."
+  }
+
+  validation {
+    condition = length(setsubtract(
+      [for list in flatten([for rule in concat(values(var.firewall.nat_rules)[*], values(var.firewall.filter_rules)[*]) : [rule.src_address_list, rule.dst_address_list]]) : trimprefix(list, "!") if list != null],
+      concat(keys(var.firewall.address_lists), keys(var.inventory.tags)),
+    )) == 0
+    error_message = "A rule uses an address list that is neither in `address_lists` nor an inventory tag."
+  }
+
+  validation {
+    condition = length(setsubtract(
+      [for list in flatten([for rule in concat(values(var.firewall.nat_rules)[*], values(var.firewall.filter_rules)[*]) : [rule.in_interface_list, rule.out_interface_list]]) : trimprefix(list, "!") if list != null],
+      concat(keys(var.firewall.interface_lists), ["all", "dynamic", "none", "static"]),
+    )) == 0
+    error_message = "A rule uses an interface list that isn't in `interface_lists`."
   }
 }
