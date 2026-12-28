@@ -23,6 +23,18 @@ terraform {
   source = "${dirname(find_in_parent_folders("root.hcl"))}/modules//router"
 }
 
+# RouterOS creates `admin` itself, always with this ID, so it can only be adopted
+generate "import" {
+  path      = "import.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-EOT
+    import {
+      to = routeros_system_user.factory_admin
+      id = "*1"
+    }
+  EOT
+}
+
 inputs = {
   # Same inputs as a switch gives the base module
   base = merge(include.device.locals.base, {
@@ -35,9 +47,14 @@ inputs = {
     })
 
     users = merge(include.device.locals.base.users, {
+      # Only from the WireGuard peers tagged `wireguard-trusted` in network.hcl
+      mircea = merge(include.device.locals.base.users.mircea, {
+        address = join(",", [for ip in local.net.tagged["wireguard-trusted"] : "${ip}/32"])
+      })
       external-dns-home = {
         group              = "external-dns"
         comment            = "External DNS user for the home cluster"
+        address            = join(",", [for ip in local.net.tagged["home-cluster"] : "${ip}/32"])
         inactivity_policy  = "logout"
         inactivity_timeout = "00:02:00"
       }
@@ -62,4 +79,6 @@ inputs = {
       "ether8"       = { comment = "Digi Uplink", bridge_port = false } # used in wan.hcl
     }
   })
+
+  neighbor_discovery_vlans = [local.globals.vlans.Management.name]
 }
