@@ -3,6 +3,12 @@ variable "base" {
   description = "Inputs for the base module, as an object (see modules/base/variables.tf)."
 }
 
+variable "neighbor_discovery_vlans" {
+  type        = list(string)
+  default     = []
+  description = "VLANs to run neighbor discovery (MNDP/CDP/LLDP) on. It is off everywhere else."
+}
+
 variable "wan" {
   type = object({
     name      = string
