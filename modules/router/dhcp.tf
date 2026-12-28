@@ -9,7 +9,7 @@ module "dhcp" {
   interface     = module.base.vlan_interfaces[each.key].name
   network       = each.value.network
   address       = "${cidrhost(each.value.network, 1)}/${split("/", each.value.network)[1]}"
-  gateway       = cidrhost(each.value.network, 1)
+  gateway       = each.value.gateway ? cidrhost(each.value.network, 1) : null
   dhcp_pool     = [each.value.dhcp_pool]
   dns_servers   = coalesce(each.value.dns_servers, [cidrhost(each.value.network, 1)])
   domain        = each.value.domain

@@ -135,7 +135,7 @@ inputs = {
           from  = ["home-cluster", "utils-cluster"]
           to    = "nas"
           allow = { tcp = ["443"] }
-          why   = "GitHub runners (truenas-terraform) -> TrueNAS API"
+          why   = "gruntled (truenas-terraform) -> TrueNAS API"
         }
         "nas-ipmi" = {
           from  = ["utils-cluster"]
@@ -153,7 +153,7 @@ inputs = {
           from  = ["utils-cluster"]
           to    = "mikrotik-devices"
           allow = { tcp = ["443"] }
-          why   = "GitHub runners (Terragrunt CD) -> REST API"
+          why   = "gruntled (Terragrunt) -> REST API"
         }
         "mikrotik-metrics" = {
           from  = ["utils-cluster"]
@@ -258,7 +258,7 @@ inputs = {
           from  = "utils-cluster"
           to    = "router"
           allow = { tcp = ["443"] }
-          why   = "external-dns (mikrotik webhook) and Terragrunt CD"
+          why   = "external-dns (mikrotik webhook) and gruntled (Terragrunt)"
         }
         "router-metrics" = {
           from  = "utils-cluster"

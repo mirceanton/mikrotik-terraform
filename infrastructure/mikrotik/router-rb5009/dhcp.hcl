@@ -12,6 +12,7 @@ locals {
 inputs = {
   dhcp_servers = {
     for name, vlan in local.net.vlans : name => {
+      gateway     = try(vlan.gateway, true)
       network     = vlan.cidr
       dhcp_pool   = join("-", [for host in vlan.dhcp_pool : cidrhost(vlan.cidr, host)])
       domain      = vlan.domain

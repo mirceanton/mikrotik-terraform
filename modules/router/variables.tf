@@ -35,6 +35,7 @@ variable "dhcp_servers" {
     network     = string
     dhcp_pool   = string
     domain      = string
+    gateway     = optional(bool, true)
     dns_servers = optional(list(string))
     static_leases = optional(map(object({
       name              = string
@@ -44,7 +45,7 @@ variable "dhcp_servers" {
     })), {})
   }))
   default     = {}
-  description = "Map of VLAN names to their DHCP server. The router takes the first address of `network` and is the gateway, and also the DNS server unless `dns_servers` is set."
+  description = "Map of VLAN names to their DHCP server. The router takes the first address of `network` and is the gateway, unless `gateway` is false: then DHCP hands out no gateway. It is also the DNS server unless `dns_servers` is set."
 }
 
 variable "dns" {

@@ -6,7 +6,8 @@
 # a VLAN is a change to this file alone.
 #
 #   vlans     - one entry per VLAN: ID, subnet, DHCP settings. The router is .1 on each, and hands
-#               itself out as the gateway and DNS server (`dns = "public"`: public resolvers).
+#               itself out as the gateway (`gateway = false`: none) and DNS server
+#               (`dns = "public"`: public resolvers).
 #   wireguard - the VPN interface and its subnet.
 #   hosts     - grouped by the router interface they sit behind (VLAN name or the WireGuard
 #               interface). Keys are the host names (DHCP lease names / WireGuard peer names),
@@ -57,10 +58,10 @@ locals {
       name      = "Utils", vlan_id = 1020, cidr = "10.0.20.0/24", domain = "utils.h.mirceanton.com"
       dhcp_pool = [195, 199]
     }
-    # NAS only
+    # NAS only. No default gateway for DHCP clients; the NAS sets its own (truenas-terraform).
     Storage = {
       name      = "Storage", vlan_id = 1255, cidr = "10.255.255.0/24", domain = "stor.h.mirceanton.com"
-      dhcp_pool = [195, 199]
+      dhcp_pool = [195, 199], gateway = false
     }
   }
 

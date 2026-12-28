@@ -30,6 +30,7 @@ This project provides automated deployment and management for the following devi
 
 - **RB5009 router** -> main router + firewall + CAPSMAN server
 - **cAP AX Access Point** -> provisioned via CAPSMAN
+- **CRS310 switch** -> Rack Switch
 - **Hex switch** -> Living Room Switch (no AP functionality used here)
 
 I was initially planning to also add some more details about my network, like VLAN setup and wireless networks and whatnot, but then I realised I can't really be bothered to also update those whenever I change something, so if you're curious, feel free to look at the code!
@@ -38,9 +39,7 @@ I was initially planning to also add some more details about my network, like VL
 
 ```bash
 ├── .github/                # Various repo configuration/metadata files
-│   ├── actions/            # Custom GitHub actions...
-│   │   └── load-secrets/   # ...loads secrets from 1Pass as env vars
-│   └── workflows/          # GitHub workflow configurations and automation
+│   └── workflows/          # GitHub workflows (linting only)
 ├── docs/img                # Network Diagram(s)
 ├── infrastructure/         # Terragrunt configurations
 │   ├── 1password/          # 1Password secret injection
@@ -125,6 +124,14 @@ export AWS_SECRET_ACCESS_KEY="your_b2_application_key"
 
 Previously, I was using local state files with [SOPS](https://github.com/getsops/sops) encryption to manage sensitive data in the state. While this approach worked, I ultimately decided to migrate to remote state storage to simplify the workflow by removing the encryption/decryption step, and also to stop polluting my commit history with redundant `chore: terraform apply` commits.
 This may prove to be problematic if I end up cutting my own internet access during an `apply`... but he who lives by the sword, he also dies by it 🗿
+
+## 🤖 CI/CD
+
+[gruntled](https://github.com/mirceanton/gruntled) runs Terragrunt from the utils cluster. It plans pull requests, applies `main` and checks for drift. On GitHub it only shows change counts, a risk level and a link: full plans and errors stay in its [private UI](https://gruntled.admin.mirceanton.com/mikrotik-terraform).
+
+It is deployed from [`admin-ops`](https://github.com/mirceanton/admin-ops/tree/main/apps/gruntled). Its secrets there have to match [`.env.1pass`](.env.1pass), so change both together.
+
+GitHub Actions only lints. To plan by hand, load the variables from `.env.1pass` and run `terragrunt run --all -- plan`.
 
 ## ⚠️ Limitations
 

@@ -51,7 +51,7 @@ variable "network" {
 }
 
 variable "gateway" {
-  description = "Gateway IP address for the network. If not specified, defaults to the first usable IP in the network (the network address + 1)."
+  description = "Gateway IP address to hand out to DHCP clients. If null, they get no gateway."
   type        = string
   default     = null
 
