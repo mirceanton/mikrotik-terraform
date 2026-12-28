@@ -5,7 +5,6 @@ dotenv: [".env"]
 
 includes:
   lint: .taskfiles/lint.yaml
-  tg: .taskfiles/terragrunt.yaml
 
 tasks:
   default:
