@@ -4,9 +4,6 @@ locals {
   pool_name   = coalesce(var.pool_name, "${var.interface}-dhcp-pool")
   comment     = coalesce(var.comment, var.interface)
 
-  # If no gateway is specified, derive the first usable IP from the network CIDR
-  gateway = coalesce(var.gateway, cidrhost(var.network, 1))
-
   # Determine which static leases should get DNS records.
   # Per-lease override takes precedence, otherwise fall back to global flag.
   leases_with_dns = {
@@ -37,7 +34,7 @@ resource "routeros_ip_dhcp_server_network" "this" {
   comment    = "${local.comment} DHCP Network"
   domain     = var.domain
   address    = var.network
-  gateway    = local.gateway
+  gateway    = var.gateway # null is sent as 0.0.0.0, the RouterOS default
   dns_server = var.dns_servers
 }
 

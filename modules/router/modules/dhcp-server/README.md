@@ -77,7 +77,7 @@ module "dhcp_trusted" {
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | List of DNS server IP addresses to provide to DHCP clients. | `list(string)` | `[]` | no |
 | <a name="input_domain"></a> [domain](#input\_domain) | Domain name to provide to DHCP clients. | `string` | `""` | no |
 | <a name="input_dynamic_lease_identifiers"></a> [dynamic\_lease\_identifiers](#input\_dynamic\_lease\_identifiers) | Specifies which fields are used to identify dynamic DHCP leases. | `string` | `"client-mac,client-id"` | no |
-| <a name="input_gateway"></a> [gateway](#input\_gateway) | Gateway IP address for the network. If not specified, defaults to the first usable IP in the network (the network address + 1). | `string` | `null` | no |
+| <a name="input_gateway"></a> [gateway](#input\_gateway) | Gateway IP address to hand out to DHCP clients. If null, they get no gateway. | `string` | `null` | no |
 | <a name="input_interface"></a> [interface](#input\_interface) | Name of the RouterOS interface the DHCP server is bound to. | `string` | n/a | yes |
 | <a name="input_lease_time"></a> [lease\_time](#input\_lease\_time) | Default DHCP lease time (e.g., '00:10:00' for 10 minutes, '1d 00:00:00' for 1 day). If not set, RouterOS default is used. | `string` | `null` | no |
 | <a name="input_network"></a> [network](#input\_network) | Network address in CIDR notation (e.g., '192.168.1.0/24'). | `string` | n/a | yes |
@@ -90,7 +90,7 @@ module "dhcp_trusted" {
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_dns_record_count"></a> [dns\_record\_count](#output\_dns\_record\_count) | The number of DNS records created for static leases. |
-| <a name="output_gateway"></a> [gateway](#output\_gateway) | The gateway IP address provided to DHCP clients. |
+| <a name="output_gateway"></a> [gateway](#output\_gateway) | The gateway IP address provided to DHCP clients, or null if they get none. |
 | <a name="output_network_address"></a> [network\_address](#output\_network\_address) | The network address in CIDR notation served by this DHCP server. |
 | <a name="output_pool_name"></a> [pool\_name](#output\_pool\_name) | The name of the DHCP IP pool. |
 | <a name="output_server_id"></a> [server\_id](#output\_server\_id) | The ID of the DHCP server resource. |

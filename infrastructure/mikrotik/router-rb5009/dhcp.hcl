@@ -54,8 +54,9 @@ inputs = {
       }
     }
 
-    # NAS
+    # NAS. No default gateway for DHCP clients; the NAS sets its own (truenas-terraform).
     Storage = {
+      gateway   = false
       network   = "10.255.255.0/24"
       dhcp_pool = "10.255.255.195-10.255.255.199"
       domain    = "stor.h.mirceanton.com"
