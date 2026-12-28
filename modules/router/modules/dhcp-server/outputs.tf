@@ -19,8 +19,8 @@ output "network_address" {
 }
 
 output "gateway" {
-  description = "The gateway IP address provided to DHCP clients."
-  value       = local.gateway
+  description = "The gateway IP address provided to DHCP clients, or null if they get none."
+  value       = var.gateway
 }
 
 output "static_lease_count" {
