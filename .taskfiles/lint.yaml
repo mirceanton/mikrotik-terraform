@@ -18,13 +18,13 @@ tasks:
       - task: actions
       - task lint:yaml -- -lint
       - task lint:tofu -- -check
-      - task: terragrunt
+      - task lint:terragrunt -- --check
       - task: tofu-validate
 
   actions: actionlint {{.CLI_ARGS}}
   yaml: yamlfmt {{.CLI_ARGS}} **/*.yaml
   tofu: tofu fmt -recursive {{.CLI_ARGS}}
-  terragrunt: terragrunt hcl format
+  terragrunt: terragrunt hcl format {{.CLI_ARGS}}
 
   tofu-validate:
     desc: Run tofu init and validate for every local module
