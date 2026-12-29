@@ -17,8 +17,8 @@
 # in network.hcl.
 #
 # Not in here, but in firewall.hcl:
-#   - Trusted and the VPN peers tagged `wireguard-trusted` reach everything, and Management reaches
-#     the router, so that a mistake in this file can't lock you out.
+#   - Trusted and the VPN peers tagged `wireguard-trusted` reach everything, the router included, so
+#     that a mistake in this file can't lock you out.
 #   - The guards, which no flow can override: DMZ and Guest never reach another VLAN or the router,
 #     the internet never reaches a VLAN other than the DMZ, and hosts tagged `no-internet` never
 #     reach the internet.
@@ -113,12 +113,6 @@ inputs = {
           allow = { icmp = true }
           why   = "Blackbox ping probe"
         }
-        "livingroom-pi-metrics" = {
-          from  = ["utils-cluster"]
-          to    = "livingroom-pi"
-          allow = { tcp = ["9100"] }
-          why   = "Prometheus -> node-exporter"
-        }
       }
       outbound = {
         "internet" = { to = "internet", allow = { any = true }, why = "Internet access" }
@@ -132,10 +126,10 @@ inputs = {
     Management = {
       inbound = {
         "nas-api" = {
-          from  = ["home-cluster", "utils-cluster"]
+          from  = ["utils-cluster"]
           to    = "nas"
           allow = { tcp = ["443"] }
-          why   = "gruntled (truenas-terraform) -> TrueNAS API"
+          why   = "gruntled (truenas-terraform) and the TrueNAS MCP -> TrueNAS API"
         }
         "nas-ipmi" = {
           from  = ["utils-cluster"]
@@ -170,6 +164,13 @@ inputs = {
       }
       outbound = {
         "internet" = { to = "internet", allow = { any = true }, why = "Updates" }
+        "router"   = local.router_dns
+        "capsman" = {
+          from  = "cap-ax"
+          to    = "router"
+          allow = { tcp = ["5246"], udp = ["5246-5247"] } # control connection, and finding the router
+          why   = "The access point gets its WiFi settings from the router (CAPsMAN)"
+        }
       }
     }
 
@@ -179,21 +180,21 @@ inputs = {
     Services = {
       inbound = {
         "web" = {
-          from  = ["Untrusted", "Management", "wg1"]
+          from  = ["Untrusted", "wg1"]
           to    = "kubernetes-gateway"
-          allow = { any = true }
-          why   = "Web apps on the home cluster"
+          allow = { tcp = ["80", "443"], udp = ["443"] }
+          why   = "Web apps on the home cluster (UDP is HTTP/3)"
         }
         "mqtt" = {
-          from  = ["Untrusted", "Management", "wg1"]
+          from  = ["Untrusted", "wg1"]
           to    = "mqtt"
-          allow = { any = true }
+          allow = { tcp = ["1883"] }
           why   = "Smart home devices -> MQTT broker"
         }
         "minecraft" = {
-          from  = ["Untrusted", "Management", "wg1"]
+          from  = ["Untrusted", "wg1"]
           to    = "minecraft"
-          allow = { any = true }
+          allow = { tcp = ["25565"] }
           why   = "Minecraft server"
         }
       }
@@ -280,14 +281,14 @@ inputs = {
     # =============================================================================================
     Storage = {
       inbound = {
-        "nas" = {
-          from  = ["Untrusted", "Management", "wg1"]
+        "nas-shares" = {
+          from  = ["Untrusted", "wg1"]
           to    = "nas"
-          allow = { any = true }
-          why   = "File shares"
+          allow = { tcp = ["445", "3260"], icmp = true }
+          why   = "SMB (445), iSCSI (3260) and ping"
         }
         "nas-nfs" = {
-          from  = ["Services", "Utils"]
+          from  = ["home-cluster", "utils-cluster"]
           to    = "nas"
           allow = { tcp = ["2049"] }
           why   = "NFS volumes of the clusters"
@@ -309,12 +310,6 @@ inputs = {
           to    = "nas-ui"
           allow = { tcp = ["443"] }
           why   = "truenas-terraform and the TrueNAS MCP -> TrueNAS API"
-        }
-        "nas-https" = {
-          from  = ["home-cluster"]
-          to    = "nas"
-          allow = { tcp = ["443"] }
-          why   = "Not known to be used"
         }
       }
       outbound = {

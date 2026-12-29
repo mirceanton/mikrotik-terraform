@@ -188,12 +188,6 @@ inputs = {
       # Admin access. Together with the exception for Trusted in the final drops, this is kept out of
       # flows.hcl so that a mistake there can't lock you out.
       # =========================================================================
-      "allow-MANAGEMENT-input" = {
-        chain        = "input"
-        action       = "accept"
-        in_interface = local.vlan.Management
-        order        = 1100
-      }
       "allow-WG-TRUSTED-input" = {
         chain            = "input"
         action           = "accept"
