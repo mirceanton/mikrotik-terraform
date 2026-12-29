@@ -120,8 +120,8 @@ inputs = {
         "printer" = {
           from  = ["Trusted"]
           to    = "bomkprinter"
-          allow = { tcp = ["80", "443", "515", "631", "1865", "9100"], udp = ["161", "3289"], icmp = true }
-          why   = "Epson printer: printing, scanning (1865), status (161), discovery (3289) and its web page"
+          allow = { any = true }
+          why   = "Epson printer: printing, scanning and its web page"
         }
       }
       outbound = {
