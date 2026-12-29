@@ -17,6 +17,10 @@ inputs = {
   firewall = {
     # On top of the ones generated from the tags in network.hcl
     address_lists = {
+      "cloudflare" = {
+        comment   = "Cloudflare proxy ranges, the only internet addresses that may reach the DMZ"
+        addresses = local.net.external.cloudflare_proxy_ipv4
+      }
       "public-dns" = {
         comment   = "Public DNS resolvers handed out by DHCP on DMZ and Guest"
         addresses = flatten(values(local.net.external.dns_resolvers))
@@ -36,6 +40,19 @@ inputs = {
         action             = "masquerade"
         out_interface_list = "WAN"
         order              = 100
+      }
+      # HTTPS only, so Cloudflare needs "Always Use HTTPS" and SSL "Full (strict)". Connections from
+      # anywhere else aren't forwarded: they go to the router itself, which drops them.
+      "dstnat-cloudflare-to-dmz-gateway" = {
+        comment           = "Cloudflare-proxied HTTPS -> envoy-external on the public cluster"
+        chain             = "dstnat"
+        action            = "dst-nat"
+        protocol          = "tcp"
+        dst_port          = "443"
+        in_interface_list = "WAN"
+        src_address_list  = "cloudflare"
+        to_addresses      = local.net.hosts.DMZ["envoy-external"].ip
+        order             = 200
       }
     }
 
