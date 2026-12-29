@@ -1,7 +1,7 @@
 # --- Address Lists -------------------------------------------------------------
 # Manages RouterOS IP firewall address lists and their entries. Address lists
 # group IP addresses or subnets so they can be referenced collectively in
-# firewall rules (e.g., "trusted-hosts", "wireguard-clients").
+# firewall rules. There is one per inventory tag, plus the ones in `firewall.address_lists`.
 
 resource "routeros_ip_firewall_addr_list" "this" {
   for_each = local.address_list_entries
@@ -17,8 +17,15 @@ resource "routeros_ip_firewall_addr_list" "this" {
 # via for_each.
 
 locals {
+  address_lists = merge(var.firewall.address_lists, {
+    for tag, description in var.inventory.tags : tag => {
+      comment   = description
+      addresses = [for host in local.inventory_hosts : host.ip if contains(host.tags, tag)]
+    }
+  })
+
   address_list_entries = merge([
-    for list_name, list_config in var.firewall.address_lists : {
+    for list_name, list_config in local.address_lists : {
       for address in list_config.addresses :
       "${list_name}/${address}" => {
         list    = list_name

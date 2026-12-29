@@ -27,7 +27,7 @@ tasks:
   terragrunt: terragrunt hcl format {{.CLI_ARGS}}
 
   tofu-validate:
-    desc: Run tofu init and validate for every local module
+    desc: Validate every local module and run its tests, without contacting any device
     cmds:
       - for: { var: DIRS }
         task: tofu-validate-one
@@ -42,4 +42,5 @@ tasks:
     cmds:
       - tofu init -upgrade
       - tofu validate
+      - tofu test
 

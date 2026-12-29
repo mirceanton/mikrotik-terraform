@@ -53,13 +53,17 @@ I was initially planning to also add some more details about my network, like VL
 │   └── mikrotik/           # MikroTik device configurations
 │       ├── globals.hcl     # Shared global variables (VLANs, DNS, users, etc.)
 │       ├── device.hcl      # Provider and base module inputs shared by every device
+│       ├── network.hcl     # Every VLAN, host and address, in one place
 │       ├── router-rb5009/  # Router: router module, one file of values per area (DHCP, firewall, etc.)
+│       │   ├── flows.hcl   # What may enter and leave each VLAN
+│       │   └── firewall.hcl # Guards no flow can override, admin access and NAT
 │       ├── switch-crs310/  # Rack switch: base module + port map
 │       ├── switch-hex/     # Living room switch: base module + port map
 │       └── ap-capxl/       # Access point: base module + port map
 ├── modules/                # RouterOS modules
 │   ├── base/               # What every device gets: system, users, bridge, VLANs, ports
 │   └── router/             # base + DHCP, DNS, firewall, WAN, WiFi and WireGuard
+├── CONTEXT.md              # What the words used in this repo mean
 ├── root.hcl               # Root Terragrunt configuration (remote state)
 └── README.md              # This file, lol
 ```
