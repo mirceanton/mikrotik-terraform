@@ -17,10 +17,6 @@ inputs = {
   firewall = {
     # On top of the ones generated from the tags in network.hcl
     address_lists = {
-      "cloudflare" = {
-        comment   = "Cloudflare proxy ranges, the only internet addresses that may reach the DMZ"
-        addresses = local.net.external.cloudflare_proxy_ipv4
-      }
       "public-dns" = {
         comment   = "Public DNS resolvers handed out by DHCP on DMZ and Guest"
         addresses = flatten(values(local.net.external.dns_resolvers))
@@ -32,6 +28,34 @@ inputs = {
         comment    = "All Public-Facing Interfaces"
         interfaces = [local.wan_interface]
       }
+
+      # TEMPORARY: no rule uses these any more. The rules that did are deleted last, after the flows are
+      # in place, while list members are deleted first. Removing both in one apply would cut most VLANs
+      # off until it is done, for good if it fails. Remove these once the flows have been applied.
+      LAN = {
+        comment    = "All Local Interfaces"
+        interfaces = concat(["bridge", local.wireguard_interface], values(local.vlan))
+      }
+      INTERNET_ONLY = {
+        comment = "VLANs with internet-only access"
+        interfaces = [
+          local.vlan.Guest,
+          local.vlan.Untrusted,
+          local.vlan.Management,
+          local.vlan.Services,
+          local.vlan.Utils,
+          local.vlan.DMZ,
+          local.vlan.Trusted, # new: the final drops start to cover Trusted before the flows are in place
+        ]
+      }
+      NFS_CLIENTS = {
+        comment    = "VLANs allowed NFS access to the NAS"
+        interfaces = [local.vlan.Services, local.vlan.Utils]
+      }
+      CLIENTS = {
+        comment    = "VLANs allowed limited access to exposed services"
+        interfaces = [local.vlan.Untrusted, local.vlan.Management, local.wireguard_interface]
+      }
     }
 
     nat_rules = {
@@ -40,19 +64,6 @@ inputs = {
         action             = "masquerade"
         out_interface_list = "WAN"
         order              = 100
-      }
-      # HTTPS only, so Cloudflare needs "Always Use HTTPS" and SSL "Full (strict)". Connections from
-      # anywhere else aren't forwarded: they go to the router itself, which drops them.
-      "dstnat-cloudflare-to-dmz-gateway" = {
-        comment           = "Cloudflare-proxied HTTPS -> envoy-external on the public cluster"
-        chain             = "dstnat"
-        action            = "dst-nat"
-        protocol          = "tcp"
-        dst_port          = "443"
-        in_interface_list = "WAN"
-        src_address_list  = "cloudflare"
-        to_addresses      = local.net.hosts.DMZ["envoy-external"].ip
-        order             = 200
       }
     }
 
@@ -185,8 +196,8 @@ inputs = {
       }
 
       # =========================================================================
-      # Admin access. Together with the exception for Trusted in the final drops, this is kept out of
-      # flows.hcl so that a mistake there can't lock you out.
+      # Admin access, for your own devices only. This is kept out of flows.hcl so that a mistake there
+      # can't lock you out.
       # =========================================================================
       "allow-WG-TRUSTED-input" = {
         chain            = "input"
@@ -195,12 +206,26 @@ inputs = {
         src_address_list = "wireguard-trusted"
         order            = 1200
       }
+      "allow-TRUSTED-ADMIN-input" = {
+        chain            = "input"
+        action           = "accept"
+        in_interface     = local.vlan.Trusted
+        src_address_list = "trusted-admin"
+        order            = 1210
+      }
       "allow-WG-TRUSTED-to-everything" = {
         chain            = "forward"
         action           = "accept"
         in_interface     = local.wireguard_interface
         src_address_list = "wireguard-trusted"
         order            = 1300
+      }
+      "allow-TRUSTED-ADMIN-to-everything" = {
+        chain            = "forward"
+        action           = "accept"
+        in_interface     = local.vlan.Trusted
+        src_address_list = "trusted-admin"
+        order            = 1310
       }
 
       "drop-no-internet-to-internet" = {
@@ -216,16 +241,14 @@ inputs = {
       # Default deny
       # =========================================================================
       "drop-all-forward" = {
-        chain        = "forward"
-        action       = "drop"
-        in_interface = "!${local.vlan.Trusted}"
-        order        = 9000
+        chain  = "forward"
+        action = "drop"
+        order  = 9000
       }
       "drop-all-input" = {
-        chain        = "input"
-        action       = "drop"
-        in_interface = "!${local.vlan.Trusted}"
-        order        = 9010
+        chain  = "input"
+        action = "drop"
+        order  = 9010
       }
     }
   }

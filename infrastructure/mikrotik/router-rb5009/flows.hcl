@@ -3,8 +3,8 @@
 #
 #   inbound    what others may reach on this VLAN
 #                from  a list of sources: "Services" (a whole VLAN, or "wg1" for the VPN), a tag like
-#                      "home-cluster", one host as "Storage/nas", "cloudflare" (an address list from
-#                      firewall.hcl), or "internet"
+#                      "home-cluster", one host as "Storage/nas", an address list from firewall.hcl, or
+#                      "internet"
 #                to    a host or a tag on this VLAN
 #   outbound   what this VLAN may reach outside the internal network
 #                from  one host or tag on this VLAN; leave it out for the whole VLAN
@@ -17,8 +17,8 @@
 # in network.hcl.
 #
 # Not in here, but in firewall.hcl:
-#   - Trusted and the VPN peers tagged `wireguard-trusted` reach everything, the router included, so
-#     that a mistake in this file can't lock you out.
+#   - Your own devices reach everything, the router included, so that a mistake in this file can't
+#     lock you out: the hosts tagged `trusted-admin` (on Trusted) and `wireguard-trusted` (on the VPN).
 #   - The guards, which no flow can override: DMZ and Guest never reach another VLAN or the router,
 #     the internet never reaches a VLAN other than the DMZ, and hosts tagged `no-internet` never
 #     reach the internet.
@@ -41,18 +41,10 @@ inputs = {
 
   flows = {
     # =============================================================================================
-    # DMZ: the public cluster. One way in, and only what the cluster needs to run on the way out.
+    # DMZ: the public cluster. Only your own devices get in, and only what the cluster needs goes out.
     # Its own network policies (public-ops) limit each pod further.
     # =============================================================================================
     DMZ = {
-      inbound = {
-        "public-https" = {
-          from  = ["cloudflare"]
-          to    = "envoy-external"
-          allow = { tcp = ["443"] }
-          why   = "Public websites, proxied by Cloudflare (see the dstnat rule)"
-        }
-      }
       outbound = {
         "https" = {
           from  = "public-cluster"
@@ -85,6 +77,16 @@ inputs = {
     }
 
     # =============================================================================================
+    # Trusted: wired computers. The ones tagged `trusted-admin` don't need any of this.
+    # =============================================================================================
+    Trusted = {
+      outbound = {
+        "internet" = { to = "internet", allow = { any = true }, why = "Internet access" }
+        "router"   = local.router_dns
+      }
+    }
+
+    # =============================================================================================
     # Untrusted: IoT, printers, TVs and other clients
     # =============================================================================================
     Untrusted = {
@@ -106,6 +108,12 @@ inputs = {
           to    = "gaming-pc"
           allow = { tcp = ["8080-8084"] }
           why   = "AgentGateway -> Strata (8080), TEI (8081-8082), rerank proxy (8083), Speaches (8084)"
+        }
+        "printer" = {
+          from  = ["Trusted"]
+          to    = "bomkprinter"
+          allow = { any = true }
+          why   = "Epson printer: printing, scanning and its web page"
         }
       }
       outbound = {
@@ -168,7 +176,7 @@ inputs = {
     Services = {
       inbound = {
         "web" = {
-          from  = ["Untrusted", "wg1"]
+          from  = ["Trusted", "Untrusted", "wg1"]
           to    = "kubernetes-gateway"
           allow = { tcp = ["80", "443"], udp = ["443"] }
           why   = "Web apps on the home cluster (UDP is HTTP/3)"
@@ -180,7 +188,7 @@ inputs = {
           why   = "Smart home devices -> MQTT broker"
         }
         "minecraft" = {
-          from  = ["Untrusted", "wg1"]
+          from  = ["Trusted", "Untrusted", "wg1"]
           to    = "minecraft"
           allow = { tcp = ["25565"] }
           why   = "Minecraft server"
@@ -270,7 +278,7 @@ inputs = {
     Storage = {
       inbound = {
         "nas-shares" = {
-          from  = ["Untrusted", "wg1"]
+          from  = ["Trusted", "Untrusted", "wg1"]
           to    = "nas"
           allow = { tcp = ["445"], icmp = true }
           why   = "SMB shares, and ping"

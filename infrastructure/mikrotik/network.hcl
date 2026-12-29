@@ -18,7 +18,7 @@
 #                 comment, routes - WireGuard peers only (routes = remote LANs behind the peer)
 #   tags      - describes every tag. A tag is a firewall address list holding every host carrying it,
 #               and can be either end of a flow (router-rb5009/flows.hcl).
-#   external  - addresses that aren't ours (public resolvers, Cloudflare's proxy ranges).
+#   external  - addresses that aren't ours (public resolvers).
 #
 # Reference hosts with index syntax, as most names contain dashes:
 #   local.net.hosts.Services["sonoff-dongle-max"].ip
@@ -118,7 +118,7 @@ locals {
 
     Trusted = {
       bomkputer     = { ip = "192.168.69.68", mac = "24:4B:FE:52:D0:65" }
-      mirkbook-dock = { ip = "192.168.69.69", mac = "00:E0:4C:70:B2:8C" }
+      mirkbook-dock = { ip = "192.168.69.69", mac = "00:E0:4C:70:B2:8C", tags = ["trusted-admin"] }
     }
 
     Untrusted = {
@@ -132,9 +132,6 @@ locals {
 
     DMZ = {
       letiny = { ip = "172.16.30.10", mac = "90:2E:16:D1:E7:64", tags = ["public-cluster"] }
-
-      # envoy-external on the public cluster (public-ops); the port-forward target
-      envoy-external = { ip = "172.16.30.15" }
     }
 
     Guest = {}
@@ -162,7 +159,8 @@ locals {
     "utils-cluster"          = "Utils cluster nodes"
     "public-cluster"         = "Public cluster nodes, in the DMZ"
     "no-internet"            = "Hosts that must not have internet access"
-    "wireguard-trusted"      = "Personal WireGuard devices with trusted-level access"
+    "wireguard-trusted"      = "Personal WireGuard devices with full access"
+    "trusted-admin"          = "Personal devices on the Trusted VLAN with full access"
     "home-assistant-devices" = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
     "mikrotik-devices"       = "MikroTik switches and APs managed from this repo"
   }
@@ -172,26 +170,6 @@ locals {
       cloudflare = ["1.1.1.1", "1.0.0.1"]
       google     = ["8.8.8.8"]
     }
-
-    # Source: https://www.cloudflare.com/ips-v4 (fetched 2026-12-20). Cloudflare changes these
-    # rarely, but a new range missing here means visitors routed through it get dropped.
-    cloudflare_proxy_ipv4 = [
-      "173.245.48.0/20",
-      "103.21.244.0/22",
-      "103.22.200.0/22",
-      "103.31.4.0/22",
-      "141.101.64.0/18",
-      "108.162.192.0/18",
-      "190.93.240.0/20",
-      "188.114.96.0/20",
-      "197.234.240.0/22",
-      "198.41.128.0/17",
-      "162.158.0.0/15",
-      "104.16.0.0/13",
-      "104.24.0.0/14",
-      "172.64.0.0/13",
-      "131.0.72.0/22",
-    ]
   }
 
   # ===============================================================================================
