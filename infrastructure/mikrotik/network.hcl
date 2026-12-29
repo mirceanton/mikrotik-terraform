@@ -21,7 +21,7 @@
 #   external  - addresses that aren't ours (public resolvers).
 #
 # Reference hosts with index syntax, as most names contain dashes:
-#   local.net.hosts.Management["sonoff-dongle-max"].ip
+#   local.net.hosts.Services["sonoff-dongle-max"].ip
 # =================================================================================================
 locals {
   vlans = {
@@ -79,12 +79,14 @@ locals {
       bmc-nas = { ip = "10.0.0.10", mac = "3C:EC:EF:39:1B:70" }
 
       # Other devices
-      sonoff-dongle-max = { ip = "10.0.0.99", mac = "94:54:C5:27:FC:DB" }
-      nas               = { ip = "10.0.0.245", mac = "3C:EC:EF:20:BE:42" }
+      nas = { ip = "10.0.0.245", mac = "3C:EC:EF:20:BE:42" }
     }
 
     Services = {
       pn64 = { ip = "10.0.10.10", mac = "08:BF:B8:69:9D:C8", tags = ["home-cluster"] }
+
+      # Zigbee coordinator, used by zigbee2mqtt on the home cluster
+      sonoff-dongle-max = { ip = "10.0.10.99", mac = "94:54:C5:27:FC:DB" }
 
       # LoadBalancer IPs on the home cluster
       kubernetes-gateway = { ip = "10.0.10.250" }

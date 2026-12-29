@@ -139,12 +139,6 @@ inputs = {
           allow = { udp = ["623"] }
           why   = "ipmi-exporter -> NAS BMC (RMCP+)"
         }
-        "zigbee" = {
-          from  = ["home-cluster"]
-          to    = "sonoff-dongle-max"
-          allow = { tcp = ["6638"], icmp = true }
-          why   = "zigbee2mqtt -> coordinator, and the ping probe that gates it via KEDA"
-        }
         "mikrotik-api" = {
           from  = ["utils-cluster"]
           to    = "mikrotik-devices"
