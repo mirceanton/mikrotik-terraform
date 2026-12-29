@@ -1,0 +1,20 @@
+---
+version: "3"
+
+tasks:
+  default:
+    desc: Run tofu test for every module that has tests
+    cmds:
+      - for: { var: DIRS }
+        task: tofu-test-one
+        vars: { DIR: "{{.ITEM}}" }
+    vars:
+      DIRS:
+        sh: find modules -type d -name .terraform -prune -o -type f -path '*/tests/*.tftest.hcl' -print | sed 's|/tests/[^/]*$||' | sort -u
+
+  tofu-test-one:
+    internal: true
+    dir: "{{.DIR}}"
+    cmds:
+      - tofu init
+      - tofu test
