@@ -1,0 +1,27 @@
+---
+name: Test
+permissions: { contents: read }
+
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths: &paths
+      - modules/**
+      - .taskfiles/test.yaml
+      - .github/workflows/test.yaml
+  push:
+    branches: [main]
+    paths: *paths
+
+jobs:
+  tofu:
+    runs-on: ubuntu-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup mise
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+
+      - name: Run module tests
+        run: mise exec -- task test

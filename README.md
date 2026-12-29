@@ -39,7 +39,7 @@ I was initially planning to also add some more details about my network, like VL
 
 ```bash
 ├── .github/                # Various repo configuration/metadata files
-│   └── workflows/          # GitHub workflows (linting only)
+│   └── workflows/          # GitHub workflows (linting and module tests)
 ├── docs/img                # Network Diagram(s)
 ├── infrastructure/         # Terragrunt configurations
 │   ├── 1password/          # 1Password secret injection
@@ -127,7 +127,7 @@ This may prove to be problematic if I end up cutting my own internet access duri
 
 It is deployed from [`admin-ops`](https://github.com/mirceanton/admin-ops/tree/main/apps/gruntled). Its secrets there have to match [`.env.1pass`](.env.1pass), so change both together.
 
-GitHub Actions only lints. To plan by hand, load the variables from `.env.1pass` and run `terragrunt run --all -- plan`.
+GitHub Actions lints every push, and runs the module tests (`task test`) when a module changes. To plan by hand, load the variables from `.env.1pass` and run `terragrunt run --all -- plan`.
 
 ## ⚠️ Limitations
 
