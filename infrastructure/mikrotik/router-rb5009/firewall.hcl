@@ -185,8 +185,8 @@ inputs = {
       }
 
       # =========================================================================
-      # Admin access. Together with the exception for Trusted in the final drops, this is kept out of
-      # flows.hcl so that a mistake there can't lock you out.
+      # Admin access, for your own devices only. This is kept out of flows.hcl so that a mistake there
+      # can't lock you out.
       # =========================================================================
       "allow-WG-TRUSTED-input" = {
         chain            = "input"
@@ -195,12 +195,26 @@ inputs = {
         src_address_list = "wireguard-trusted"
         order            = 1200
       }
+      "allow-TRUSTED-ADMIN-input" = {
+        chain            = "input"
+        action           = "accept"
+        in_interface     = local.vlan.Trusted
+        src_address_list = "trusted-admin"
+        order            = 1210
+      }
       "allow-WG-TRUSTED-to-everything" = {
         chain            = "forward"
         action           = "accept"
         in_interface     = local.wireguard_interface
         src_address_list = "wireguard-trusted"
         order            = 1300
+      }
+      "allow-TRUSTED-ADMIN-to-everything" = {
+        chain            = "forward"
+        action           = "accept"
+        in_interface     = local.vlan.Trusted
+        src_address_list = "trusted-admin"
+        order            = 1310
       }
 
       "drop-no-internet-to-internet" = {
@@ -216,16 +230,14 @@ inputs = {
       # Default deny
       # =========================================================================
       "drop-all-forward" = {
-        chain        = "forward"
-        action       = "drop"
-        in_interface = "!${local.vlan.Trusted}"
-        order        = 9000
+        chain  = "forward"
+        action = "drop"
+        order  = 9000
       }
       "drop-all-input" = {
-        chain        = "input"
-        action       = "drop"
-        in_interface = "!${local.vlan.Trusted}"
-        order        = 9010
+        chain  = "input"
+        action = "drop"
+        order  = 9010
       }
     }
   }

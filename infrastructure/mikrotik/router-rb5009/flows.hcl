@@ -17,8 +17,8 @@
 # in network.hcl.
 #
 # Not in here, but in firewall.hcl:
-#   - Trusted and the VPN peers tagged `wireguard-trusted` reach everything, the router included, so
-#     that a mistake in this file can't lock you out.
+#   - Your own devices reach everything, the router included, so that a mistake in this file can't
+#     lock you out: the hosts tagged `trusted-admin` (on Trusted) and `wireguard-trusted` (on the VPN).
 #   - The guards, which no flow can override: DMZ and Guest never reach another VLAN or the router,
 #     the internet never reaches a VLAN other than the DMZ, and hosts tagged `no-internet` never
 #     reach the internet.
@@ -85,6 +85,16 @@ inputs = {
     }
 
     # =============================================================================================
+    # Trusted: wired computers. The ones tagged `trusted-admin` don't need any of this.
+    # =============================================================================================
+    Trusted = {
+      outbound = {
+        "internet" = { to = "internet", allow = { any = true }, why = "Internet access" }
+        "router"   = local.router_dns
+      }
+    }
+
+    # =============================================================================================
     # Untrusted: IoT, printers, TVs and other clients
     # =============================================================================================
     Untrusted = {
@@ -106,6 +116,12 @@ inputs = {
           to    = "gaming-pc"
           allow = { tcp = ["8080-8084"] }
           why   = "AgentGateway -> Strata (8080), TEI (8081-8082), rerank proxy (8083), Speaches (8084)"
+        }
+        "printer" = {
+          from  = ["Trusted"]
+          to    = "bomkprinter"
+          allow = { tcp = ["80", "443", "515", "631", "1865", "9100"], udp = ["161", "3289"], icmp = true }
+          why   = "Epson printer: printing, scanning (1865), status (161), discovery (3289) and its web page"
         }
       }
       outbound = {
@@ -174,7 +190,7 @@ inputs = {
     Services = {
       inbound = {
         "web" = {
-          from  = ["Untrusted", "wg1"]
+          from  = ["Trusted", "Untrusted", "wg1"]
           to    = "kubernetes-gateway"
           allow = { tcp = ["80", "443"], udp = ["443"] }
           why   = "Web apps on the home cluster (UDP is HTTP/3)"
@@ -186,7 +202,7 @@ inputs = {
           why   = "Smart home devices -> MQTT broker"
         }
         "minecraft" = {
-          from  = ["Untrusted", "wg1"]
+          from  = ["Trusted", "Untrusted", "wg1"]
           to    = "minecraft"
           allow = { tcp = ["25565"] }
           why   = "Minecraft server"
@@ -276,7 +292,7 @@ inputs = {
     Storage = {
       inbound = {
         "nas-shares" = {
-          from  = ["Untrusted", "wg1"]
+          from  = ["Trusted", "Untrusted", "wg1"]
           to    = "nas"
           allow = { tcp = ["445"], icmp = true }
           why   = "SMB shares, and ping"

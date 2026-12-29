@@ -116,7 +116,7 @@ locals {
 
     Trusted = {
       bomkputer     = { ip = "192.168.69.68", mac = "24:4B:FE:52:D0:65" }
-      mirkbook-dock = { ip = "192.168.69.69", mac = "00:E0:4C:70:B2:8C" }
+      mirkbook-dock = { ip = "192.168.69.69", mac = "00:E0:4C:70:B2:8C", tags = ["trusted-admin"] }
     }
 
     Untrusted = {
@@ -160,7 +160,8 @@ locals {
     "utils-cluster"          = "Utils cluster nodes"
     "public-cluster"         = "Public cluster nodes, in the DMZ"
     "no-internet"            = "Hosts that must not have internet access"
-    "wireguard-trusted"      = "Personal WireGuard devices with trusted-level access"
+    "wireguard-trusted"      = "Personal WireGuard devices with full access"
+    "trusted-admin"          = "Personal devices on the Trusted VLAN with full access"
     "home-assistant-devices" = "Untrusted-VLAN devices Home Assistant (home cluster) talks to directly"
     "mikrotik-devices"       = "MikroTik switches and APs managed from this repo"
   }
