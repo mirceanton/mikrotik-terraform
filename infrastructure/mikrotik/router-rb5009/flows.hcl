@@ -3,8 +3,8 @@
 #
 #   inbound    what others may reach on this VLAN
 #                from  a list of sources: "Services" (a whole VLAN, or "wg1" for the VPN), a tag like
-#                      "home-cluster", one host as "Storage/nas", "cloudflare" (an address list from
-#                      firewall.hcl), or "internet"
+#                      "home-cluster", one host as "Storage/nas", an address list from firewall.hcl, or
+#                      "internet"
 #                to    a host or a tag on this VLAN
 #   outbound   what this VLAN may reach outside the internal network
 #                from  one host or tag on this VLAN; leave it out for the whole VLAN
@@ -41,18 +41,10 @@ inputs = {
 
   flows = {
     # =============================================================================================
-    # DMZ: the public cluster. One way in, and only what the cluster needs to run on the way out.
+    # DMZ: the public cluster. Only your own devices get in, and only what the cluster needs goes out.
     # Its own network policies (public-ops) limit each pod further.
     # =============================================================================================
     DMZ = {
-      inbound = {
-        "public-https" = {
-          from  = ["cloudflare"]
-          to    = "envoy-external"
-          allow = { tcp = ["443"] }
-          why   = "Public websites, proxied by Cloudflare (see the dstnat rule)"
-        }
-      }
       outbound = {
         "https" = {
           from  = "public-cluster"
