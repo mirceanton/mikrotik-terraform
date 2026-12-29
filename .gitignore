@@ -3,5 +3,8 @@
 backend.tf
 .envrc
 
+# May contain plain text secrets. .env.1pass only has references, so it is committed
+.env
+
 # Created by validating the modules; the real lock files live next to each terragrunt.hcl
 modules/*/.terraform.lock.hcl
