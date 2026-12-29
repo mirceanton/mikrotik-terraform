@@ -28,34 +28,6 @@ inputs = {
         comment    = "All Public-Facing Interfaces"
         interfaces = [local.wan_interface]
       }
-
-      # TEMPORARY: no rule uses these any more. The rules that did are deleted last, after the flows are
-      # in place, while list members are deleted first. Removing both in one apply would cut most VLANs
-      # off until it is done, for good if it fails. Remove these once the flows have been applied.
-      LAN = {
-        comment    = "All Local Interfaces"
-        interfaces = concat(["bridge", local.wireguard_interface], values(local.vlan))
-      }
-      INTERNET_ONLY = {
-        comment = "VLANs with internet-only access"
-        interfaces = [
-          local.vlan.Guest,
-          local.vlan.Untrusted,
-          local.vlan.Management,
-          local.vlan.Services,
-          local.vlan.Utils,
-          local.vlan.DMZ,
-          local.vlan.Trusted, # new: the final drops start to cover Trusted before the flows are in place
-        ]
-      }
-      NFS_CLIENTS = {
-        comment    = "VLANs allowed NFS access to the NAS"
-        interfaces = [local.vlan.Services, local.vlan.Utils]
-      }
-      CLIENTS = {
-        comment    = "VLANs allowed limited access to exposed services"
-        interfaces = [local.vlan.Untrusted, local.vlan.Management, local.wireguard_interface]
-      }
     }
 
     nat_rules = {
