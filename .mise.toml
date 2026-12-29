@@ -14,6 +14,7 @@ awscli = "latest"
 task = "latest"
 gh = "latest"
 actionlint = "latest"
+shellcheck = "latest" # used by actionlint
 yamlfmt = "latest"
 
 [settings]

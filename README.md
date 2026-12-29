@@ -123,11 +123,11 @@ This may prove to be problematic if I end up cutting my own internet access duri
 
 ## 🤖 CI/CD
 
-[gruntled](https://github.com/mirceanton/gruntled) runs Terragrunt from the utils cluster. It plans pull requests, applies `main` and checks for drift. On GitHub it only shows change counts, a risk level and a link: full plans and errors stay in its [private UI](https://gruntled.admin.mirceanton.com/mikrotik-terraform).
+[gruntled](https://github.com/mirceanton/gruntled), my own GitOps runner for Terragrunt, handles deployments for me. It plans every pull request that changes the infrastructure and applies `main` after a merge. It also checks for drift on a schedule.
 
-It is deployed from [`admin-ops`](https://github.com/mirceanton/admin-ops/tree/main/apps/gruntled). Its secrets there have to match [`.env.1pass`](.env.1pass), so change both together.
+On GitHub it only shows a summary of the changes and a risk level, so full plans never end up in public logs. GitHub Actions only runs the linters.
 
-GitHub Actions only lints. To plan by hand, load the variables from `.env.1pass` and run `terragrunt run --all -- plan`.
+To plan by hand, load the variables from [`.env.1pass`](.env.1pass) and run `terragrunt run --all -- plan`.
 
 ## ⚠️ Limitations
 
