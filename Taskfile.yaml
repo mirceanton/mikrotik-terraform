@@ -5,7 +5,6 @@ dotenv: [".env"]
 
 includes:
   lint: .taskfiles/lint.yaml
-  test: .taskfiles/test.yaml
 
 tasks:
   default:
