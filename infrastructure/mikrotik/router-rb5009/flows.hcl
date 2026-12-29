@@ -107,12 +107,6 @@ inputs = {
           allow = { tcp = ["8080-8084"] }
           why   = "AgentGateway -> Strata (8080), TEI (8081-8082), rerank proxy (8083), Speaches (8084)"
         }
-        "livingroom-pi-ping" = {
-          from  = ["home-cluster"]
-          to    = "livingroom-pi"
-          allow = { icmp = true }
-          why   = "Blackbox ping probe"
-        }
       }
       outbound = {
         "internet" = { to = "internet", allow = { any = true }, why = "Internet access" }
@@ -284,14 +278,14 @@ inputs = {
         "nas-shares" = {
           from  = ["Untrusted", "wg1"]
           to    = "nas"
-          allow = { tcp = ["445", "3260"], icmp = true }
-          why   = "SMB (445), iSCSI (3260) and ping"
+          allow = { tcp = ["445"], icmp = true }
+          why   = "SMB shares, and ping"
         }
         "nas-nfs" = {
-          from  = ["home-cluster", "utils-cluster"]
+          from  = ["home-cluster"]
           to    = "nas"
           allow = { tcp = ["2049"] }
-          why   = "NFS volumes of the clusters"
+          why   = "NFS volumes of the home cluster"
         }
         "nas-iscsi" = {
           from  = ["utils-cluster"]
