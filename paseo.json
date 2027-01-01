@@ -1,0 +1,16 @@
+{
+  "worktree": {
+    "setup": "mise install"
+  },
+  "metadataGeneration": {
+    "branchName": {
+      "instructions": "Prefix branches with paseo/"
+    },
+    "commitMessage": {
+      "instructions": "ALWAYS use conventional commit messages."
+    },
+    "pullRequest": {
+      "instructions": "Lead with a one-paragraph summary of the changes. Use a conventional commit-style PR title."
+    }
+  }
+}
